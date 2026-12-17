@@ -1,0 +1,17 @@
+::highlight(fs-lite-evidence){background-color:#dff4eb85;text-decoration:underline #258479 1.5px}
+[data-fs-study-anchor]{position:relative!important}
+[data-fs-study-lines],[data-fs-study-lines] p{line-height:calc(1em + 28px)!important}
+@media print{fenbi-study-ink{display:none!important}}
+fenbi-study-note,fenbi-study-panel{display:block;flex-basis:100%;width:100%;text-align:left}
+@media print{fenbi-study-lite,fenbi-study-action,fenbi-study-panel,fenbi-study-note{display:none!important}}
+[data-fs-lite-original-source]{display:none!important}
+fenbi-study-source{display:block;flex-basis:100%;width:100%;margin:4px 0 7px}
+fenbi-study-action{vertical-align:middle;flex:0 0 auto;margin-inline-start:8px}
+html[data-fs-lite-hide-card] app-answer-card{display:none!important}
+app-solution-overall .overall-item[data-fs-lite-overtime]{background:#fff4e5!important;border-radius:8px}
+app-solution-overall [data-fs-lite-overtime] :is(.answer-time,.answer-time *,.overall-item-title){color:#a54608!important}
+app-solution-overall [data-fs-lite-overtime] .answer-time{white-space:nowrap}
+app-solution-overall [data-fs-lite-overtime] .answer-time::after{content:'超时';display:inline-block;margin-left:5px;padding:0 4px;border-radius:4px;background:#ffdfb3;color:#843704;font:600 11px/17px 'Microsoft YaHei',sans-serif;vertical-align:middle;align-self:center;white-space:nowrap}
+/* Match Fenbi's native collapsed height without detaching the reference text. */
+.ti-container .result-common-container[data-fs-lite-fold]{box-sizing:border-box!important;min-height:60px!important;height:0!important;max-height:60px!important;overflow:hidden!important}
+.ti-container .result-common-container[data-fs-lite-fold]>.toggle-btn{visibility:visible!important;pointer-events:auto!important}

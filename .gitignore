@@ -1,0 +1,22 @@
+# Private settings and temporary copies
+*.ini
+*.ini.*
+*.tmp
+.env*
+# Local build and Windows registration
+/Study.exe
+/host.json
+*.pdb
+# Local screenshots
+/*.png
+# Local pre-migration snapshots
+/notes-backups/
+
+# Never publish local data
+/notes/
+/settings.json*
+*.bin
+*.bak
+*.log
+*.zip
+*.exe

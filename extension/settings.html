@@ -1,0 +1,59 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>粉笔精读 Lite · 设置</title>
+<style>
+:root{color-scheme:only light}
+*{box-sizing:border-box}body{margin:0;background:#f3f6f8;color:#243843;font:14px/1.6 'Microsoft YaHei',sans-serif}main{max-width:600px;margin:6vh auto;padding:0 16px 32px}h1{font-size:21px;margin:0 0 20px}details{background:#fff;border:1px solid #d8e2e6;border-radius:13px;margin:12px 0}summary{display:flex;gap:8px;align-items:center;font-size:16px;font-weight:600;cursor:pointer;padding:16px 20px;list-style:none}summary:after{content:'';width:7px;height:7px;border:solid #607580;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:-4px 2px 0 6px}details[open]>summary:after{transform:rotate(225deg);margin-top:4px}summary small{margin-left:auto;font-weight:400}form,.content{padding:0 20px 18px}p,small{font-size:13px;color:#627682}label{display:block;margin:10px 0 4px}input,select,button{font:inherit;padding:7px 10px;border:1px solid #cbd9de;border-radius:8px;background:#fff;color:inherit}input,select{width:100%}button{cursor:pointer;margin:14px 8px 0 0}form:not(#modelForm) button:first-of-type{background:#096d65;border-color:#096d65;color:#fff}button:hover{filter:brightness(.96)}button:disabled{opacity:.55}output{display:block;color:#087165;margin-top:10px;font-size:13px}output:empty{display:none}output.bad{color:#aa391a}#times,.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(195px,100%),1fr));gap:9px 18px}#times label{display:flex;align-items:center;margin:0;gap:6px}#times input{width:72px;margin-left:auto;padding:4px 8px}.grid label{margin:0}.grid select{margin-top:4px}#sample{font:var(--fs-size,18px)/1.7 var(--fs-family,sans-serif);padding:12px 14px;margin-top:16px;background:#f7f9fa;border-radius:8px;color:#25292c}.actions{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap}.actions button{font-size:13px;padding:4px 10px;margin-right:0}#modelForm p{margin:0 0 10px}#modelForm small{display:block;margin-top:6px}#modelForm br{display:none}
+#models{padding:0 16px 16px}#models p{margin:0 4px 14px}.provider{border:1px solid #dce5e8;border-radius:11px;overflow:hidden;margin:9px 0}.provider.active{border-color:#63a99b;box-shadow:0 0 0 1px #63a99b20}
+.providerTitle{display:flex;align-items:center;gap:10px;border:0;border-radius:0;width:100%;margin:0;padding:12px 14px;text-align:left;background:#f7f9fb}.active>.providerTitle{background:#e7f5f0;color:#075e52}.providerTitle b{overflow-wrap:anywhere}.providerTitle span{padding:1px 8px;background:#107569;color:white;font-size:12px;white-space:nowrap;border-radius:20px}.providerTitle:after{content:'＋';margin-left:auto;color:#617982}.providerTitle[aria-expanded=true]:after{content:'−'}
+#modelForm{padding:6px 15px 16px}#modelForm small{display:block;margin-top:5px;font-size:12px}#modelForm label{font-size:13px;font-weight:600}.webPref{display:flex;align-items:center;gap:7px;color:#17675d}.webPref input{width:auto;accent-color:#17675d}
+#secret:disabled{background:#eff4f5;cursor:not-allowed}#keyState{color:#137468;font-weight:400;margin-left:7px}#modelForm :is(textarea,pre,#endpoint,#model){font:13px/1.6 Consolas,monospace}textarea,pre{display:block;border:1px solid #cedce1;border-radius:8px;padding:10px;width:100%;color:#234350;background:#f8fbfc;resize:vertical}pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;border:0;max-height:350px;overflow:auto}#modelForm details{margin-bottom:0}#modelForm summary{font-size:13px;padding:9px 12px}#modelForm #saveProfile{background:#096d65;color:white;border-color:#096d65}#erase,#removeProfile{font-size:12px;color:#964439;border:0;padding-inline:3px}#addProfile{margin:4px 0 0;width:100%;border-style:dashed;color:#096d65}#modelForm .grid{margin-top:10px}#modelForm .grid input{margin-top:4px}#modelForm .grid label{min-width:0}#paramHint.bad{color:#aa391a}#activeName{color:#087165;overflow-wrap:anywhere}#modelForm button{font-size:13px}#modelForm .grid>label{margin:0}#modelForm button:disabled{cursor:default}
+#times{display:flex;flex-direction:column}#times .rule{display:flex;gap:8px;align-items:center}#times input[type=text]{flex:1;min-width:0;padding:7px 9px}#times .rule button{margin:0;color:#9a493f;background:transparent;border:0;padding:5px}#times .fallback{flex:1;color:#617480}#timing #saveTiming{background:#096d65;color:white}#times input[type=number]{width:74px}
+.sourcePref{padding:13px 20px;margin:12px 0;border:1px solid #d8e2e6;background:white;border-radius:13px;cursor:pointer}.sourcePref .webPref{margin:0;cursor:pointer}.sourcePref .webPref+.webPref{margin-top:10px}.sourcePref input{margin:0 4px 0 0}
+#paging{display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px}
+#paging label{display:flex;align-items:center;gap:10px;margin:0}
+#pageSize{width:82px;font-variant-numeric:tabular-nums}
+#pageSize[aria-invalid=true]{border-color:#ba5439}
+#paging a{margin-left:auto;display:inline-flex;align-items:center;gap:6px;color:#096d65;background:#ebf6f3;padding:7px 12px;border-radius:8px;text-decoration:none}
+#paging a:hover{background:#ddf1eb}#paging a::after{content:'→'}
+#paging output{flex-basis:100%;margin:0}
+@media(max-width:390px){#paging a{margin-left:0}}
+#modelForm #testProfile{color:#096d65;border-color:#a4cbc5;background:#f3faf8;min-width:84px}
+#testStatus{overflow-wrap:anywhere}#testStatus.pending{color:#546b80}
+</style><main><h1>粉笔精读 Lite · 设置</h1><output id="portableStatus" role="status" class="bad"></output>
+<div class="sourcePref">
+<label class="webPref"><input id="hideTimer" type="checkbox" checked disabled>做题时隐藏具体时间，仅显示计时中或暂停</label>
+<label class="webPref"><input id="hideAnswerCard" type="checkbox" checked disabled>隐藏粉笔答题卡</label>
+<label class="webPref"><input id="foldSolution" type="checkbox" checked disabled>默认折叠粉笔解析</label>
+<label class="webPref"><input id="sourceAtTop" type="checkbox" checked disabled>将题目来源显示在题号下方</label>
+</div><output id="sourceStatus" role="status"></output>
+<details name="setting"><summary>阅读排版<small id="readingValue"></small></summary><div class="content">
+<div class="grid"><label>字体<select id="font" disabled></select></label><label>字号<select id="size" disabled></select></label></div>
+<div id="sample">根据材料，以下说法正确的是（　）。<br>A. 今年的阅读量比去年增长了 12%。</div>
+<div class="actions"><output id="readingStatus" role="status">题干、选项和材料同步更新</output><button id="resetReading" disabled>恢复默认</button></div></div></details>
+<details name="setting"><summary>目标用时<small>每题秒数</small></summary><form id="timing"><p>输入复盘中的题型关键词，多个用顿号分隔。名称包含关键词就匹配，按从上到下第一条生效。</p><div id="times"></div><button type="button" id="addRule" disabled>＋ 添加规则</button><button id="saveTiming" disabled>保存用时</button><button type="button" id="defaults" disabled>恢复默认值</button><output role="status"></output></form></details>
+<details name="setting"><summary>提问时间线<small id="foldValue"></small></summary><div class="content">
+<label class="webPref"><input id="foldPrevious" type="checkbox" checked disabled>收到新回答后，自动收起上一轮问答</label>
+<small>点击问题可随时展开或收起。</small><output id="foldStatus" role="status"></output></div></details>
+<details name="setting"><summary>批量分析<small id="batchValue"></small></summary><div class="content">
+<label for="batchConcurrency">同时分析的题数</label><select id="batchConcurrency" disabled></select>
+<small>选择后自动保存，从下一批开始生效。并发过高可能触发接口限流。</small><output id="batchStatus" role="status"></output></div></details>
+<details name="setting"><summary>我的笔记<small id="pageValue"></small></summary>
+<form id="paging" novalidate>
+<label for="pageSize">每页卡片数<input id="pageSize" type="number" inputmode="numeric" min="1" max="200" step="1" required aria-describedby="pageStatus"></label>
+<a href="notes.html">打开我的笔记</a>
+<output id="pageStatus" role="status"></output>
+</form></details>
+<details name="setting" open><summary>模型设置<small id="activeName">接口与密钥</small></summary>
+<div id="models"><p>分析会发送题目、相关材料、配图和粉笔参考答案及文字解析。追问附带分析和近期对话。请使用可信接口，调用可能产生费用。</p>
+<div id="profiles"></div><button type="button" id="addProfile">＋ 新增接口</button><output id="modelStatus" role="status"></output>
+<form id="modelForm" hidden autocomplete="off">
+<label for="profileName">接口名称</label><input id="profileName" required maxlength="40" placeholder="例如 日常精读">
+<label for="endpoint">API 地址</label><input id="endpoint" type="url" required spellcheck="false" placeholder="https://example.com/v1">
+<small>可填完整请求地址、以 /v1 结尾的基础地址或 DeepSeek 官方根地址。</small>
+<div class="grid"><label>接口格式<select id="format"><option value="auto">自动识别</option><option value="chat">Chat Completions</option><option value="responses">Responses</option></select></label>
+<label>模型 ID<input id="model" required maxlength="150" spellcheck="false" placeholder="填写模型名称"></label></div>
+<label for="secret">API Key<span id="keyState"></span></label><input type="password" id="secret" autocomplete="new-password" disabled>
+<label for="params">自定义参数 · JSON</label><textarea id="params" rows="4" maxlength="16000" spellcheck="false" placeholder='{"temperature": 0.3}'></textarea>
+<small id="paramHint"></small>
+<label class="webPref"><input type="checkbox" id="webSearch">联网搜索</label><small>需支持 Responses 的 web_search，可能增加费用。</small>
+<details><summary>请求预览<small>已隐藏密钥</small></summary><pre id="requestPreview"></pre></details>
+<button id="saveProfile">保存并使用</button><button type="button" id="testProfile" title="使用当前填写的配置发送一条简短请求，不保存设置">测试请求</button><button type="button" id="activate">设为当前</button><button type="button" id="erase">清除配置</button><button type="button" id="removeProfile">删除接口</button><output id="testStatus" role="status" aria-live="polite"></output></form></div></details></main><script src="timing.js"></script><script src="reading.js"></script><script src="settings.js"></script></html>

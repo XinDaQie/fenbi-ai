@@ -1,0 +1,60 @@
+/* The native time is a bare text node. Keep its updates and click targets intact. */
+.fs-exercise .header-left app-timer .timer-container {
+  color-scheme: only light !important;
+  -webkit-text-fill-color: currentColor !important;
+  position: relative !important;
+  width: 60px !important;
+  height: 22px !important;
+  font-size: 0 !important;
+  letter-spacing: 0 !important;
+  overflow: hidden;
+  user-select: none;
+  flex: 0 0 60px;
+  display: flex !important;
+  min-width: 60px !important;
+  padding: 0 !important;
+  color: #12665b !important;
+}
+.fs-exercise .header-left app-timer .timer-container > .timer-icon {
+  display: none !important;
+}
+.fs-exercise .header-left app-timer .timer-container > :not(.timer-icon) {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  margin: 0 !important;
+  opacity: 0 !important;
+  pointer-events: auto !important;
+  cursor: pointer;
+  z-index: 1;
+}
+.fs-exercise .header-left app-timer .timer-container::before {
+  content: '计时中';
+  position: absolute;
+  inset: 0;
+  border-radius: 7px;
+  background: #def3ed;
+  box-shadow: inset 0 0 0 1px #aad7ca;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 22px;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.fs-exercise:has(.modal-overlay .modal-stop-bg-image) .header-left app-timer .timer-container::before {
+  content: '暂停';
+  color: #485668;
+  background: #e9edf3;
+  box-shadow: inset 0 0 0 1px #c6cfdb;
+}
+
+html[data-lite-reading] :is(.question-choice-container app-format-html,.question-choice-container .input-text,.material-content),
+html[data-lite-reading] :is(.question-choice-container app-format-html,.question-choice-container .input-text,.material-content) :is(p,td,li,span:not([class])):not(.katex *,mjx-container *,[data-fs-study-lines] p){
+ font-size:var(--fs-size)!important;line-height:1.7!important
+}
+html[data-lite-font] :is(.question-choice-container app-format-html,.question-choice-container .input-text,.material-content),
+html[data-lite-font] :is(.question-choice-container app-format-html,.question-choice-container .input-text,.material-content) :is(p,td,li,span:not([class])):not(.katex *,mjx-container *,[data-fs-study-lines] p){
+ font-family:var(--fs-family)!important
+}

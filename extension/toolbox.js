@@ -1,0 +1,63 @@
+// The toolbar shares one layout for in-page panels and standalone tools.
+function mountLiteToolbox(root){
+ const style=document.createElement('style');
+ style.textContent=`
+ .kit{position:fixed;right:0;top:16vh;display:flex;flex-direction:column;gap:3px;max-height:78vh;overflow:auto;scrollbar-width:none;overscroll-behavior:contain;padding:5px;pointer-events:auto;border:1px solid #d7e4e6;border-right:0;border-radius:13px 0 0 13px;background:#fff;box-shadow:0 4px 16px #1c384214}
+ .kit button{display:flex;align-items:center;flex:none;justify-content:center;width:32px;height:32px;padding:0;white-space:nowrap;border-radius:8px;background:transparent;color:#294554;font:500 13px/1.25 'Microsoft YaHei',sans-serif}
+ .kit svg{width:17px;height:17px;flex:none;fill:none;stroke:var(--accent,#167264);stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+ .kit .batchToggle{--accent:#3e6eae}.kit .blocks{--accent:#8061a9}.kit .notes{--accent:#aa642d}.kit .cube{--accent:#137b94}.kit .shape{--accent:#5967bc}
+ .kit button:hover{background:#eff5f6}.kit button:focus-visible{outline:2px solid #328978;outline-offset:-2px}
+ .kit button[aria-expanded=true]{color:#0d6155;background:#e2f3ef}.kit .batchToggle[aria-expanded=true]{background:#e8f1fc;color:#245383}
+ .kit .running{justify-content:center;font:600 12px/1.2 'Segoe UI',sans-serif;color:#28588b;background:#edf5ff}.kit .running::after{background:#4b86be}
+ .kit button span{position:fixed;z-index:2;pointer-events:none;opacity:0;visibility:hidden;transform:translateX(-10px);background:#253d49;color:#fff;padding:6px 10px;border-radius:7px;font:500 12px/17px 'Microsoft YaHei',sans-serif;box-shadow:0 3px 10px #1938461a}
+ .kit button:is(:hover,:focus-visible) span{opacity:1;visibility:visible;transform:translateX(0)}
+ .kit.slim{padding:4px 1px}.kit.slim button{width:24px;height:30px}
+ .kit button span{right:var(--tools-offset,51px)}
+ .kit.edge{top:calc(50vh - 22px);border-radius:9px 0 0 9px}.kit.edge.open{top:max(68px,calc(50vh - 123px))}.kit.edge.open button span{right:51px}
+ .kit.edge:not(.open){padding:0;box-shadow:none}.kit.edge:not(.open) button:not(.handle){display:none}
+ .kit .handle{display:none}.kit.edge .handle{display:flex;width:100%;height:23px;color:#245e58;background:#e3f1ef;font:20px/1 'Segoe UI',sans-serif}
+ .kit.edge:not(.open) .handle{width:14px;height:43px}
+ @media(prefers-reduced-motion:no-preference){.kit button{transition:background-color .16s,color .16s}.kit button span{transition:transform .17s ease-out,opacity .14s,visibility .17s}}`;
+ const rail=document.createElement('div');rail.className='kit';rail.setAttribute('role','group');rail.setAttribute('aria-label','学习工具');root.prepend(style,rail);
+ const handle=document.createElement('button');handle.className='handle';handle.type='button';rail.append(handle);
+ function expand(on){
+  rail.classList.toggle('open',on);handle.textContent=on?'›':'‹';
+  handle.setAttribute('aria-expanded',String(on));handle.setAttribute('aria-label',on?'收起学习工具':'展开学习工具');
+ }
+ handle.onclick=()=>expand(!rail.classList.contains('open'));expand(false);
+ function dismiss(){if(rail.classList.contains('open'))expand(false)}
+ root.addEventListener('click',e=>{if(!handle.contains(e.target))dismiss()},true);
+ function icon(b,path){
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),line=document.createElementNS(svg.namespaceURI,'path');
+  svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');line.setAttribute('d',path);svg.append(line);
+  const label=document.createElement('span');label.textContent=b.textContent;b.setAttribute('aria-label',b.textContent);b.replaceChildren(svg,label);return label;
+ }
+ function launch(name,cls,action,path){
+  const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=name;icon(b,path);rail.append(b);
+  // The rail may collapse during click capture, before the button handler runs.
+  let press;
+  if(action==='addNote')b.onpointerdown=e=>{
+   const rect=b.getBoundingClientRect();
+   press={x:e.screenX,y:e.screenY,dx:rect.left-e.clientX,dy:rect.top-e.clientY};
+  };
+  b.onclick=async e=>{
+   if(!e.isTrusted)return;
+   try{
+    const anchor=e.detail?press:null;press=null;
+    const result=await chrome.runtime.sendMessage({action,anchor,width:screen.availWidth,height:screen.availHeight,left:screen.availLeft,top:screen.availTop});
+    if(!result?.ok)throw Error();
+   }catch{alert(`未能打开${name}，请刷新页面后重试。`)}
+  };
+ }
+ return {rail,icon,dismiss,addWindows(){
+  launch('立体拼合','blocks','openBlocks','M12 2 3 7v10l9 5 9-5V7L12 2Zm0 20V12l9-5M3 7l9 5');
+  launch('六面体','cube','openCube','M8 2h6v6h6v6h-6v6H8v-6H2V8h6zM8 8h6v6H8z');
+  launch('方块搭建','shape','openShape','M9 2h6q1 0 1 1v6q0 1-1 1H9q-1 0-1-1V3q0-1 1-1ZM3.5 13h6q1 0 1 1v6q0 1-1 1h-6q-1 0-1-1v-6q0-1 1-1ZM14.5 13h6q1 0 1 1v6q0 1-1 1h-6q-1 0-1-1v-6q0-1 1-1Z');
+  launch('添加笔记','notes','addNote','M6 3h13v18H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm2 0v18m3-13h5m-5 4h3');
+ },align(gap){
+  const layout=gap>=43?'icons':gap>=27?'slim':'edge';
+  if(rail.classList.contains(layout))return;
+  dismiss();rail.className='kit '+layout;
+  root.host.style.setProperty('--tools-offset',(gap>=43?51:gap>=27?35:23)+'px');
+ }};
+}

@@ -1,0 +1,61 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>立体拼合 · 自由搭建</title>
+<style>
+:root{color-scheme:only light}*{box-sizing:border-box}body{margin:0;background:#f8fafc;color:#233244;font:13px 'Microsoft YaHei',sans-serif}
+header,.row,button,nav{display:flex;align-items:center;gap:6px}.space{flex:1}header{background:white;border-bottom:1px solid #e1e7ee;height:56px;padding:0 16px}strong{font-size:16px}small,.hint{color:#667687;font-size:12px;line-height:1.8}
+button{cursor:pointer;justify-content:center;background:white;color:inherit;font:inherit;white-space:nowrap;border:0;border-radius:7px;padding:0 10px;height:33px}button:hover:not(:disabled){background:#eef3fa}button:disabled{opacity:.4;cursor:default}.primary{background:#24364b;color:white}.primary:hover:not(:disabled){background:#374c65}
+main{height:calc(100dvh - 56px);position:relative;overflow:hidden;background:radial-gradient(ellipse at center,#fff,#f1f5fa)}canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+main button{background:transparent;transition:background-color .15s,color .15s,transform .15s}main button:active:not(:disabled){transform:scale(.94)}
+#plane,nav,#turn,#fit,#list{position:absolute;border:1px solid #dae3ed;background:#ffffffee;box-shadow:0 4px 18px #1b39490c;border-radius:13px;padding:5px;gap:3px;animation:enter .2s ease-out}
+nav{left:14px;top:14px;flex-direction:column;max-height:calc(100% - 28px);overflow:auto;scrollbar-width:none}nav button{height:32px;width:98px;justify-content:flex-start;padding:0 8px;gap:9px;flex:none}nav .group{display:flex;flex-direction:column;gap:inherit;flex:none}
+nav .group+.group{border-top:1px solid #e1e8f0;margin-top:2px;padding-top:5px}
+nav .group::before{content:attr(aria-label);font-size:11px;line-height:16px;color:#64758c;padding:1px 9px 0;letter-spacing:1px}
+@media(max-width:800px),(max-height:610px){nav .group::before{display:none}}
+nav svg{width:17px;height:17px;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round}nav button.on,nav button[aria-pressed=true]{background:#e8effe;color:#2259bc}#floating.on,#plusCell.on{color:#087852;background:#dcf6e9}#minusCell.on{color:#b3383d;background:#ffe9e9}#del:hover:not(:disabled){color:#b3383d}#erase:disabled{display:none}
+#list,#turn{display:flex;align-items:center;left:calc(50% + var(--inset)/2);translate:-50% 0;max-width:calc(100% - var(--inset) - 20px);overflow:auto;scrollbar-width:none}main{--inset:136px}#list{top:14px}#list:empty,#turn[hidden]{display:none}#list button{font-size:12px;flex:none;height:28px}#list i{width:10px;height:10px;border-radius:3px;background:var(--c)}.chosen{background:#eaf0f8;color:#193b65;font-weight:600}
+#turn{bottom:15px;padding:5px 7px}#turn button{padding:0 9px;height:30px;font-size:14px}#turn small{white-space:nowrap;padding:0 6px}#turn b{font:600 12px 'Segoe UI',sans-serif;color:#375a96}#turn .sep{height:16px;border-left:1px solid #dfe6ee;margin:0 3px}
+#fit{right:14px;top:14px;height:40px;padding:0 12px}#list{max-width:calc(100% - var(--inset) - 210px)}#stats{position:absolute;bottom:22px;right:17px;pointer-events:none}#notice{position:absolute;bottom:75px;left:50%;translate:-50% 0;background:#23334e;color:white;padding:9px 14px;border-radius:9px;pointer-events:none}#notice:empty{display:none}#notice:not(:empty){animation:enter .15s ease-out}#hint{position:absolute;bottom:25px;left:calc(50% + var(--inset)/2);translate:-50% 0;white-space:nowrap;pointer-events:none}#turn:not([hidden])~#hint{display:none}
+@keyframes enter{from{opacity:0;transform:translateY(5px)}}@media(prefers-reduced-motion:reduce){main *{animation:none!important;transition:none!important}}
+@media(max-width:800px){#stats{display:none}main{--inset:64px}nav{left:8px}nav button{width:34px;justify-content:center}nav span{display:none}#list{left:66px;translate:none;max-width:calc(100% - 170px)}#fit{right:8px}}
+@media(max-width:660px){body>header{height:48px;padding:0 6px;gap:2px}body>header>button{padding:0 5px;font-size:12px}body>header svg,#turn small{display:none}main{height:calc(100dvh - 48px)}#turn button{padding:0 6px}#turn{bottom:9px}}
+@media(max-height:540px){nav{top:6px;max-height:calc(100% - 12px);gap:1px}nav button{height:27px}nav .group+.group{padding-top:3px;margin-top:1px}}
+
+#views[hidden],.shape :is(#list,#partsGroup,#goQuiz,#turn,#demo){display:none}
+#views{position:absolute;top:14px;left:calc(50% + var(--inset)/2);translate:-50% 0;display:flex;gap:3px;padding:3px;border:1px solid #dae3ed;background:#ffffffee;box-shadow:0 4px 18px #1b39490c;border-radius:12px}
+#views button{height:32px}#views button[aria-pressed=true]{background:#e8effe;color:#2259bc}
+@media(max-width:550px){#views{left:66px;translate:none;gap:0}#views button{padding:0 6px;font-size:12px}.shape #fit{padding:0 6px;font-size:12px}}
+#plane:not([hidden]){display:flex;align-items:center;bottom:15px;left:calc(50% + var(--inset)/2);translate:-50% 0}
+#plane button{width:34px;font-size:18px;color:#087852;background:#ecfaf3}#plane.lift button{width:auto;font-size:13px}#plane button:hover{background:#d2f5e5}#level{min-width:76px;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
+#plane:not([hidden])~#hint{display:none}
+</style>
+<header><svg width="24" height="25" viewBox="0 0 34 36"><path fill="#749bff" d="M17 1 33 10 17 19 1 10Z"/><path fill="#3969ed" d="M1 12 16 21V36L1 27Z"/><path fill="#2447ba" d="M18 21 33 12V27L18 36Z"/></svg><strong>立体拼合</strong><button id="goQuiz">模拟题</button><span class="space"></span><button id="undo">↶ 撤销</button><button id="demo">示例</button><button id="clearAll">清空</button></header>
+<main><canvas aria-label="立体拼合画布"></canvas>
+<nav aria-label="搭建工具">
+<div class="group" role="group" aria-label="方块操作" id="cellGroup">
+<button id="move" data-mode="move">拖动</button><button id="plusCell" data-mode="add">添加方块</button><button id="minusCell" data-mode="remove">删除方块</button>
+</div>
+<div class="group" role="group" aria-label="零件管理" id="partsGroup">
+<button id="floating" data-mode="float">悬空零件</button><button id="add">新增零件</button><button id="del">删除零件</button><button id="merge">合并零件</button>
+</div>
+<div class="group" role="group" aria-label="标记">
+<button id="mark" data-mode="mark">标记</button><button id="erase">清除标记</button>
+</div>
+<div class="group" role="group" aria-label="视图">
+<button id="mono" aria-pressed="false">黑白显示</button><button id="projection" aria-pressed="false">透视图</button>
+</div>
+</nav>
+<div id="views" hidden><button data-view="front">正视</button><button data-view="side">左视</button><button data-view="top">俯视</button></div>
+<div id="list" aria-label="选择零件"></div><button id="fit">复位视图</button>
+<div id="turn" hidden><small>旋转零件</small><button data-axis="0" title="绕 X 轴旋转 90°">↻ <b>X</b></button><button data-axis="1" title="绕 Y 轴旋转 90°">↻ <b>Y</b></button><button data-axis="2" title="绕 Z 轴旋转 90°">↻ <b>Z</b></button><span class="sep"></span><button id="up" title="上移一格">↑ 上移</button><button id="down" title="下移一格">↓ 下移</button></div>
+<div id="plane" hidden><button id="lower" aria-label="减一格">−</button><output id="level"></output><button id="higher" aria-label="加一格">＋</button></div>
+<small id="hint">拖动空白旋转视角 · 滚轮缩放</small><small id="stats"></small><div id="notice" role="status"></div></main>
+<script src="blocks.js"></script>
+<script src="scene.js"></script><style>
+#goQuiz{background:#252931;color:white;margin-left:10px}#quiz{background:#fff;min-height:100dvh}body.testing>header,body.testing>main,#quiz[hidden]{display:none}#quiz header{position:static;gap:12px}#quiz header button{background:#f3f4f6}#paper{max-width:920px;margin:auto;padding:22px 24px 36px}.levels{display:flex;gap:3px;background:#f3f4f6;border-radius:9px;padding:4px}.levels button{background:none;padding:0 18px}.levels .on{background:#24282f;color:white}#quiz h2{font-size:17px;line-height:1.65;margin:18px 0 4px}#qsub{color:#667284;line-height:1.7}.figs{display:flex;align-items:center;justify-content:center;gap:3%;margin:14px 0 19px}.figs figure{margin:0;width:36%;text-align:center}.figs svg{height:clamp(145px,24vh,230px);width:100%;display:block}figcaption{color:#606976;font-size:12px;margin-top:4px}.figs strong{white-space:nowrap;font-size:25px;color:#7a8493}#choices{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}#choices button{display:block;width:100%;padding:9px 6px 13px;height:auto;border:1.5px solid #dfe3e9;border-radius:11px;font-weight:bold}#choices svg{width:100%;height:clamp(100px,17vh,160px);display:block;margin-bottom:6px}#choices .picked{background:#f2f6ff;border-color:#3968dd;color:#244cbc}#choices .good{border-color:#149165;color:#107751;background:#effaf5}#choices .bad{border-color:#d06a5e;background:#fff5f3;color:#b23421}#quiz .actions{margin-top:17px;flex-wrap:wrap}#submitQ{min-width:106px;height:39px}#qresult{font-size:15px;font-weight:600}#explain{margin-top:14px;line-height:1.85;color:#374459}#layers{display:flex;gap:18px;flex-wrap:wrap;justify-content:center;margin:15px 0}#layers figure{margin:0;text-align:center}#layers table{border-collapse:collapse;margin:6px auto}#layers td{height:19px;width:19px;background:white;border:1px solid #626d7b}#layers td.empty{background:#edf0f4;border:1px dashed #bec5cd}#layers td.ink{background:#20242b}#layers td.fill{background:#99bbfc}#layers td.darkfill{background:#1e408f}#layers small{display:block}#slices{color:#4165af}#qscore{font-size:13px}#quiz button:hover:not(:disabled){box-shadow:inset 0 0 0 1px #8797b1}#quiz svg{overflow:visible}#quiz header strong{white-space:nowrap}
+@media(min-width:721px) and (max-width:1040px){body>header nav{left:49%}body>header nav button{padding:0 6px}body>header{padding:0 8px}body>header>button{padding:0 6px}#goQuiz{margin-left:2px}}
+@media(max-width:720px){#goQuiz{margin:0;padding:0 6px}body>header>button{padding:0 5px}#paper{padding:14px 12px 25px}#quiz header{padding:0 10px;gap:6px}#quiz h2{font-size:15px}#qscore{font-size:11px}.levels button{padding:0 11px}#choices{grid-template-columns:1fr 1fr;gap:8px}#choices svg{height:103px}.figs figure{width:41%}.figs svg{height:127px}.figs{gap:1%;margin:8px 0 14px}.figs strong{font-size:14px}#quiz header button{font-size:12px}#qsub{font-size:12px}#choices button{padding:4px 3px 7px}#quiz .actions{gap:3px}#submitQ{min-width:80px}#qresult{font-size:13px}}@media(max-width:400px){body>header svg{display:none}body>header{gap:2px;padding:0 5px}body>header strong{font-size:14px}}
+</style>
+<div id="quiz" hidden><header><button id="backBuild">← 自由搭建</button><strong>立体拼合 · 模拟题</strong><div class="space"></div><span id="qscore"></span></header>
+<div id="paper"><div class="row"><div class="levels"><button>简单</button><button>中等</button><button>困难</button></div><span class="space"></span><small id="qnum"></small><button id="reshuffle">换一题</button></div>
+<h2 id="qtitle"></h2><div id="qsub"></div><div class="figs" id="stem"></div><div id="choices"></div>
+<div class="row actions"><span id="qresult" aria-live="polite"></span><button id="slices">查看分层</button><span class="space"></span><button class="primary" id="submitQ">提交答案</button></div><div id="explain"></div><div id="layers"></div></div></div>
+<script src="quiz.js"></script></html>

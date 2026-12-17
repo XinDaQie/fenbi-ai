@@ -1,0 +1,24 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>我的笔记 · 粉笔精读 Lite</title><link rel="stylesheet" href="notes.css"><script defer src="vendor/katex.min.js"></script><script defer src="notes.js"></script></head>
+<body><div id="library" hidden>
+<header><div class="brand"><span class="folio" aria-hidden="true"></span>我的笔记</div><input id="search" type="search" aria-label="搜索集合和卡片" placeholder="搜索集合、标题或内容"><a href="settings.html">插件设置</a></header>
+<main><aside><div class="row"><h3>集合</h3><button id="tagDecks">标签</button><button id="newDeck">＋ 新建集合</button></div><form id="tags" hidden><label>集合标签<input id="tagName" required list="tagOptions" maxlength="40" placeholder="输入或选择标签"></label><datalist id="tagOptions"></datalist><small>不勾选集合即可创建空标签</small><div id="tagList"></div><footer><button id="untag" type="submit" formnovalidate>移除标签</button><button type="button" id="cancelTags">取消</button><button class="primary">应用</button></footer><output id="tagError"></output></form><nav id="decks"></nav></aside>
+<section><div class="row"><h1 id="heading"></h1><form id="renameForm" hidden><input id="renameInput" aria-label="集合名称" maxlength="60" required><output id="renameError" role="alert"></output></form><button id="batch">批量选择</button><button class="primary" id="newCard">＋ 添加卡片</button></div>
+<div class="row meta"><span id="count" aria-live="polite"></span><div class="pager" hidden></div><button id="expandAll">全部展开</button><button id="collapseAll">全部收起</button><button id="rename">重命名</button><button id="removeDeck">删除集合</button></div>
+<div id="bulk" class="row" hidden><label><input type="checkbox" id="all"> 全选本页</label><span id="selected"></span><select id="target" aria-label="目标集合"></select><button class="primary" id="move">移动到集合</button></div>
+<div id="cards"></div><div id="empty" hidden></div></section></main></div>
+<div id="menu" popover="auto" role="menu"></div><output id="status" role="status" hidden></output>
+<dialog id="editor"><form id="form"><div class="row"><h2 id="caption">添加卡片</h2><button type="button" class="close" aria-label="关闭">×</button></div>
+<label>集合<select id="deck"></select></label>
+<label>标题<input id="title" required maxlength="120" placeholder="一句话概括这张卡片"></label>
+<div class="row"><label for="body">内容</label><button id="preview" type="button">预览</button></div>
+<div id="styles" role="group" aria-label="文字格式">
+<select id="fontSize" title="字号" aria-label="字号"><option value="">字号</option><option value="small">小号</option><option value="normalsize">标准</option><option value="large">大号</option><option value="Large">加大</option><option value="LARGE">特大</option></select>
+<button type="button" data-style="textbf" title="加粗 (Ctrl+B)" aria-label="加粗"><b>B</b></button>
+<button type="button" data-style="underline" title="下划线 (Ctrl+U)" aria-label="下划线"><u>U</u></button>
+<label class="color" title="自选颜色">A<input id="ink" aria-label="文字颜色" type="color" value="#bb4040"></label>
+<button type="button" data-style="#bc3939" aria-label="红色" title="红色"></button><button type="button" data-style="#1263ad" aria-label="蓝色" title="蓝色"></button><button type="button" data-style="#087766" aria-label="绿色" title="绿色"></button>
+</div>
+<textarea id="body" maxlength="30000" placeholder="写下自己的理解…" required></textarea><div class="text" id="rendered" hidden></div>
+<small>行内公式用 $…$，独立公式用 $$…$$</small><footer><button id="delete" type="button" hidden>删除卡片</button><button type="button" id="cancel">取消</button><button class="primary" id="save">保存卡片</button></footer><output id="error"></output></form></dialog>
+<dialog id="collection"><form id="deckForm"><h2 id="deckCaption"></h2><label>集合名称<input id="deckName" required maxlength="60" placeholder="例如：转折与主旨"></label><small>可以先建空集合，稍后再添加卡片。</small><footer><button id="back" type="button">取消</button><button class="primary">保存</button></footer><output id="deckError"></output></form></dialog>
+<dialog id="confirmDelete"><form id="deleteForm"><h2>删除集合</h2><p id="warning"></p><label id="keepLabel"><input type="checkbox" id="keep" checked> 保留卡片并移入默认集合</label><p id="danger"></p><footer><button type="button" id="abortDelete">取消</button><button id="confirmRemove">确认删除</button></footer><output id="deleteError"></output></form></dialog></body></html>
