@@ -2,12 +2,9 @@
 
 如果这个插件对你有帮助，欢迎给项目点个 Star。也可以请我喝杯咖啡，打赏完全自愿，不影响任何功能的使用。
 
-<details>
-<summary>☕ 微信打赏</summary>
+**☕ 微信打赏**
 
 <img src="docs/wechat-support.png" alt="微信打赏码" width="220">
-
-</details>
 
 Windows 版 Edge 扩展。保留粉笔原始页面，在试卷解析页提供按题型分组的题号、可选的整体复盘、批量分析以及原题内 AI 解答和追问。
 
