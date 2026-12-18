@@ -48,9 +48,6 @@ function drawFlat(w,h){
   if(shape.fill===true||shape.type==='dot')ctx.fill();ctx.stroke();ctx.restore();
  }
  ctx.restore();
- const step=Math.min(model.segments-1,Math.floor(t*model.segments));
- const caption=model.captions[step]||'';
- if($('#result').textContent!==caption)$('#result').textContent=caption;
 }
 let manual=null,dragFrame=0;
 function basis(){
@@ -155,7 +152,7 @@ function draw(){
 }
 const camera=Array.isArray(data.camera)&&data.camera.length>=2&&data.camera.length<=12&&data.camera.every(r=>Array.isArray(r)&&r.length===2&&r.every(v=>Number.isFinite(v)&&Math.abs(v)<=1440))?data.camera:null;
 const phases=!flat&&Array.isArray(data.phases)&&data.phases.length>=2&&data.phases.length<=12&&data.phases.every(v=>Number.isFinite(v)&&v>=0&&v<=1)?data.phases.map(v=>[v]):null;
-const captions=!flat&&Array.isArray(data.captions)?data.captions.slice(0,11).map(v=>typeof v==='string'?v.slice(0,90):''):[];
+const captions=flat?solid.captions:Array.isArray(data.captions)?data.captions.slice(0,11).map(v=>typeof v==='string'?v.slice(0,90):''):[];
 let playhead=0;
 function pose(){manual=null;if(camera){[yaw,pitch]=interpolate(camera,playhead).map(x=>x*Math.PI/180);return}yaw=.61+(model.kind==='wire'?2*Math.PI*t:model.kind==='blocks'&&!model.pieces||model.kind==='views'?t*Math.PI/2:0);pitch=.48;if(model.kind==='drawing'&&!model.segments)yaw+=2*Math.PI*t;if(model.kind==='net'){yaw=.65*t;pitch=.42*t}if(model.kind==='cut'){let n=model.n;if(n[2]<0)n=mul(n,-1);yaw=.72*(1-t)+Math.atan2(n[0],-n[1])*t;pitch=.56*(1-t)+Math.asin(Math.min(1,n[2]))*t}}
 function stop(){cancelAnimationFrame(frame);frame=0;$('#play').textContent=(direction===1?playhead>=1:playhead<=0)?'重播':'播放'}
