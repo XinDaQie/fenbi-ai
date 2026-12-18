@@ -18,6 +18,7 @@
 @media(max-width:390px){#paging a{margin-left:0}}
 #modelForm #testProfile{color:#096d65;border-color:#a4cbc5;background:#f3faf8;min-width:84px}
 #testStatus{overflow-wrap:anywhere}#testStatus.pending{color:#546b80}
+#httpWarning[hidden]{display:none!important}#httpWarning:not([hidden]){display:block;color:#8b4708;background:#fff5df;border-left:3px solid #e2a13f;padding:7px 10px;margin-top:6px;border-radius:4px}
 </style><main><h1>粉笔精读 Lite · 设置</h1><output id="portableStatus" role="status" class="bad"></output>
 <div class="sourcePref">
 <label class="webPref"><input id="hideTimer" type="checkbox" checked disabled>做题时隐藏具体时间，仅显示计时中或暂停</label>
@@ -47,7 +48,8 @@
 <div id="profiles"></div><button type="button" id="addProfile">＋ 新增接口</button><output id="modelStatus" role="status"></output>
 <form id="modelForm" hidden autocomplete="off">
 <label for="profileName">接口名称</label><input id="profileName" required maxlength="40" placeholder="例如 日常精读">
-<label for="endpoint">API 地址</label><input id="endpoint" type="url" required spellcheck="false" placeholder="https://example.com/v1">
+<label for="endpoint">API 地址</label><input id="endpoint" aria-describedby="httpWarning" type="url" required spellcheck="false" placeholder="https://example.com/v1">
+<small id="httpWarning" role="status" hidden>HTTP 不加密传输，API Key、题目和对话可能被截获或篡改。建议使用 HTTPS。</small>
 <small>可填完整请求地址、以 /v1 结尾的基础地址或 DeepSeek 官方根地址。</small>
 <div class="grid"><label>接口格式<select id="format"><option value="auto">自动识别</option><option value="chat">Chat Completions</option><option value="responses">Responses</option></select></label>
 <label>模型 ID<input id="model" required maxlength="150" spellcheck="false" placeholder="填写模型名称"></label></div>

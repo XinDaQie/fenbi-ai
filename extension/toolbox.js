@@ -13,7 +13,7 @@ function mountLiteToolbox(root){
  .kit button:is(:hover,:focus-visible) span{opacity:1;visibility:visible;transform:translateX(0)}
  .kit.slim{padding:4px 1px}.kit.slim button{width:24px;height:30px}
  .kit button span{right:var(--tools-offset,51px)}
- .kit.edge{top:calc(50vh - 22px)}.kit.edge.open{top:max(68px,calc(50vh - 123px))}.kit.edge.open button span{right:51px}
+ .kit.edge{top:calc(50vh - 22px)}.kit.edge.open{top:68px;bottom:68px;height:fit-content;margin-block:auto;max-height:max(44px,calc(100vh - 136px))}.kit.edge.open button span{right:51px}
  .kit.open .handle{align-self:stretch;width:auto;height:24px;border-radius:7px;background:#edf4f5}
  .kit .handle{display:grid;place-items:center;color:#28675f}
  .kit .handle::before{content:'';width:6px;height:6px;box-sizing:content-box;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:translateX(2px) rotate(135deg)}

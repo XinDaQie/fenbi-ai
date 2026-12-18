@@ -81,7 +81,7 @@ async function setupModels(){
  }
  function request(){
   const extra=parameters();let u;try{u=new URL(url.value)}catch{throw Error('请填写有效的 API 地址。')}
-  if(u.username||u.password||u.hash||!(u.protocol==='https:'||u.protocol==='http:'&&['localhost','127.0.0.1','[::1]'].includes(u.hostname)))throw Error('请使用 HTTPS 地址或本机 HTTP 地址。');
+  if(u.username||u.password||u.hash||!['https:','http:'].includes(u.protocol))throw Error('请使用 HTTP 或 HTTPS 地址，地址中不能包含账户信息或片段。');
   if([...u.searchParams.keys()].some(k=>/^(key|api[_-]?key|access_token|token|authorization)$/i.test(k)))throw Error('请将密钥放在 API Key 输入框中。');
   const path=u.pathname.replace(/\/+$/,''),base=/\/v1$/i.test(path)||(!path&&u.hostname==='api.deepseek.com');
   const resp=format.value==='responses'||format.value==='auto'&&(/\/responses$/i.test(path)||base&&web.checked);
@@ -94,6 +94,7 @@ async function setupModels(){
   return {extra,preview:`POST ${u.href}\nContent-Type: application/json\nAuthorization: Bearer ••••••••\n\n${JSON.stringify(data,null,2)}`};
  }
  function preview(){
+  $('#httpWarning').hidden=!/^http:/i.test(url.value.trim());
   const hint=$('#paramHint');hint.className='';
   try{$('#requestPreview').textContent=request().preview;hint.textContent='可留空。配置在本机加密保存。请勿填入密钥。'}
   catch(e){$('#requestPreview').textContent='请先修正配置。';hint.className='bad';hint.textContent=e.message}
@@ -132,7 +133,7 @@ async function setupModels(){
   return r;
  }
  async function show(id){
-  selected=id;ready=false;dirty=false;result.textContent='';form.reset();form.hidden=false;lock(true);form.querySelector('details').open=false;
+  selected=id;ready=false;dirty=false;$('#httpWarning').hidden=true;result.textContent='';form.reset();form.hidden=false;lock(true);form.querySelector('details').open=false;
   name.value=profiles.list.find(p=>p.id===id)?.name||'';url.value=id==='default'?url.defaultValue:'';
   tabs();message('');$('#requestPreview').textContent='';$('#paramHint').textContent='';
   const r=id?await send('status',id):{};

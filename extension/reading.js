@@ -9,7 +9,6 @@ const studyReading=(()=>{
 })();
 
 if(location.protocol==='https:'){
- const scope='.ti-container,.question-choice-container,.material-content,app-materials';
  let hide=true,reading,active=false;
  function sync(){
   const root=document.documentElement;if(!root)return;
@@ -30,17 +29,4 @@ if(location.protocol==='https:'){
   if(changes.studyReading)reading=studyReading.normalize(changes.studyReading.newValue);
   sync();
  });
- // Native lazy loading keeps URLs intact for inline display and batch analysis.
- function prepare(img){
-  if(!img.closest(scope)||img.loading==='eager'||(img.complete&&img.naturalWidth))return;
-  img.decoding='async';img.loading='lazy';
- }
- new MutationObserver(records=>{
-  if(!active)return;
-  for(const record of records)for(const node of record.addedNodes){
-   if(node.nodeType!==1||node.localName.startsWith('fenbi-')||node.localName.startsWith('app-draft'))continue;
-   if(node.localName==='img')prepare(node);
-   else if(node.childElementCount)for(const img of node.querySelectorAll('img'))prepare(img);
-  }
- }).observe(document,{childList:true,subtree:true});
 }

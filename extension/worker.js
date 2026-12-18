@@ -40,7 +40,7 @@ chrome.runtime.onConnect.addListener(client=>{
   if(received||m.action!=='analyze')return;
   received=true;
   try{
-   const pictures=m.images?await prepareImages(m.images,signal):[];
+   const pictures=m.images?await prepareImages(m.images,signal,client.sender.documentId,m.question?.animation===true):[];
    if(signal.aborted)return;
    native=chrome.runtime.connectNative('com.fenbi.study.lite');
    native.onMessage.addListener(result=>{reply(result);native.disconnect()});
@@ -51,27 +51,49 @@ chrome.runtime.onConnect.addListener(client=>{
  });
 });
 
-async function prepareImages(list,signal){
- if(!Array.isArray(list)||list.length>16)throw Error('单题最多支持 16 张配图。');
- const images=[];let total=0;
- for(const {label,src} of list){
-  signal?.throwIfAborted();
-  if(!/^(材料|题干|[A-D]项)图\d+$/.test(label))throw Error('配图标记异常。');
-  if(!/^data:image\/(png|jpeg|webp|gif);base64,/i.test(src)&&!['https://fb.fbstatic.cn','https://fb.fenbike.cn'].includes(new URL(src).origin))throw Error(label+'的来源暂不支持（'+(new URL(src).hostname||new URL(src).protocol)+'），未发送本题。');
-  try{
-   const response=await fetch(src,{credentials:'omit',redirect:'error',signal:signal?AbortSignal.any([signal,AbortSignal.timeout(12000)]):AbortSignal.timeout(12000)});
-   if(!response.ok)throw Error();const blob=await response.blob();if(blob.size>10000000)throw Error();
-   const bitmap=await createImageBitmap(blob);
-   const scale=Math.min(1,2000/Math.max(bitmap.width,bitmap.height));
-   const canvas=new OffscreenCanvas(Math.max(1,Math.round(bitmap.width*scale)),Math.max(1,Math.round(bitmap.height*scale)));
-   const ctx=canvas.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();
-   let file=await canvas.convertToBlob({type:'image/png'});
-   if(file.size>900000)file=await canvas.convertToBlob({type:'image/jpeg',quality:.92});
-   const bytes=new Uint8Array(await file.arrayBuffer());total+=bytes.length;if(total>6000000)throw Error();let raw='';
-   for(let i=0;i<bytes.length;i+=16384)raw+=String.fromCharCode(...bytes.subarray(i,i+16384));
-   images.push({label,data:`data:${file.type};base64,${btoa(raw)}`});
-  }catch{throw Error(label+'读取失败或图片过大。请检查粉笔图片权限及网络，刷新后重试。本题未发送。')}
+// Short-lived, document-scoped cache. Never persist question images or credentials.
+const imageCache=new Map();let cacheSize=0;
+function evictImage(key){const old=imageCache.get(key);if(old){cacheSize-=old.size;imageCache.delete(key)}}
+async function encodeImage(src,signal,doc){
+ const key=doc&&src.length<4096?doc+'|'+src:null;
+ const cached=imageCache.get(key);
+ if(cached&&cached.until>Date.now())return cached;
+ const response=await fetch(src,{credentials:'omit',redirect:'error',signal:signal?AbortSignal.any([signal,AbortSignal.timeout(12000)]):AbortSignal.timeout(12000)});
+ if(!response.ok)throw Error();const blob=await response.blob();if(blob.size>10000000)throw Error();
+ const bitmap=await createImageBitmap(blob);
+ const scale=Math.min(1,2000/Math.max(bitmap.width,bitmap.height));
+ const canvas=new OffscreenCanvas(Math.max(1,Math.round(bitmap.width*scale)),Math.max(1,Math.round(bitmap.height*scale)));
+ const ctx=canvas.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();
+ let file=await canvas.convertToBlob({type:'image/png'});
+ if(file.size>900000)file=await canvas.convertToBlob({type:'image/jpeg',quality:.92});
+ const bytes=new Uint8Array(await file.arrayBuffer());if(bytes.length>6000000)throw Error();let raw='';
+ for(let i=0;i<bytes.length;i+=16384)raw+=String.fromCharCode(...bytes.subarray(i,i+16384));
+ const data=`data:${file.type};base64,${btoa(raw)}`;
+ const item={data,bytes:bytes.length,size:data.length+src.length,until:Date.now()+180000};
+ if(key&&item.size<=2500000&&!/no-store/i.test(response.headers.get('cache-control')||'')){
+  evictImage(key);imageCache.set(key,item);cacheSize+=item.size;
+  while(cacheSize>8000000||imageCache.size>48)evictImage(imageCache.keys().next().value);
  }
+ return item;
+}
+async function prepareImages(list,signal,doc,interactive=false){
+ if(!Array.isArray(list)||list.length>16)throw Error('单题最多支持 16 张配图。');
+ const images=new Array(list.length);let total=0,cursor=0;
+ async function next(){
+  while(cursor<list.length){
+   const index=cursor++,{label,src,formula}=list[index];
+   signal?.throwIfAborted();
+   if(!/^(材料|题干|[A-Z]项)图\d+$/.test(label))throw Error('配图标记异常。');
+   if(!/^data:image\/(png|jpeg|webp|gif);base64,/i.test(src)&&!['https://fb.fbstatic.cn','https://fb.fenbike.cn'].includes(new URL(src).origin))throw Error(label+'的来源暂不支持（'+(new URL(src).hostname||new URL(src).protocol)+'），未发送本题。');
+   try{
+    const {bytes,data}=await encodeImage(src,signal,doc);
+    total+=bytes;if(total>6000000)throw Error();
+    images[index]={label,formula:formula===true,data};
+   }catch{throw Error(label+'读取失败或图片过大。请检查粉笔图片权限及网络，刷新后重试。本题未发送。')}
+  }
+ }
+ // Keep bulk analysis serial per question. Only interactive requests fan out.
+ await Promise.all(Array.from({length:Math.min(list.length,interactive?3:1)},next));
  return images;
 }
 

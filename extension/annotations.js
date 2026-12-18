@@ -1,4 +1,5 @@
 // Notes are anchored to DOM ranges. Never split or replace Fenbi text nodes.
+let studyTextMeasure;
 function stemNotes(stem,sentences,marks,summary){
  if(!Array.isArray(marks)||!marks.length)return null;
  const walker=document.createTreeWalker(stem,NodeFilter.SHOW_TEXT),pos=[],anchors=new Map();
@@ -31,9 +32,8 @@ function stemNotes(stem,sentences,marks,summary){
  style.textContent=`:host{all:initial;display:block;position:absolute;inset:0 auto auto 0;width:0;height:0;z-index:1;overflow:visible;pointer-events:none;user-select:none}
  svg{position:absolute;inset:0;overflow:visible;pointer-events:none}text{font:12px 'Microsoft YaHei',sans-serif;letter-spacing:0;text-anchor:middle}`;
  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
- svg.setAttribute('width','1');svg.setAttribute('height','1');root.append(style,svg);box.append(host);
+ svg.setAttribute('width','1');svg.setAttribute('height','1');root.append(style,svg);
  const blocks=new Set(items.filter(x=>x.note).map(x=>x.range.startContainer.parentElement.closest('p')||stem).filter(b=>stem.contains(b)));
- const measure=document.createElement('canvas').getContext('2d');measure.font="12px 'Microsoft YaHei',sans-serif";
  let active=false,frame=0;
  function draw(){
   frame=0;if(!active||!host.isConnected)return;
@@ -57,9 +57,16 @@ function stemNotes(stem,sentences,marks,summary){
    if(circle){
     const left=Math.min(...rects.map(t=>t.left)),right=Math.max(...rects.map(t=>t.right));
     shape('ellipse',{cx:(left+right)/2-origin.left,cy:r.top+r.height/2-origin.top,rx:(right-left)/2+3,ry:r.height/2+1.5,stroke:color,'stroke-width':1.35,fill:'none'});
+   }else{
+    // Draw only visible ranges, without invalidating the page-wide highlight registry.
+    for(const t of rects)shape('path',{d:`M${t.left-origin.left} ${t.bottom-origin.top+1}h${t.width}`,stroke:color,'stroke-width':1.5,fill:'none'});
    }
    if(!item.note)continue;
-   const w=measure.measureText(item.note).width+3;
+   if(!studyTextMeasure){
+    studyTextMeasure=document.createElement('canvas').getContext('2d');
+    studyTextMeasure.font="12px 'Microsoft YaHei',sans-serif";
+   }
+   const w=studyTextMeasure.measureText(item.note).width+3;
    const center=r.left+r.width/2,x=Math.max(bounds.left+w/2,Math.min(bounds.right-w/2,center));
    const y=r.bottom+4,label={left:x-w/2,right:x+w/2,top:y,bottom:y+14};
    if(w>bounds.width||Math.abs(center-x)>r.width/2+12||label.bottom>bounds.bottom||[...occupied,...obstacles,...lines].some(t=>overlaps(label,t)))continue;
@@ -86,18 +93,107 @@ function stemNotes(stem,sentences,marks,summary){
  }
  function schedule(){if(active&&!frame)frame=requestAnimationFrame(draw)}
  const observer=new ResizeObserver(schedule);
- function show(on){
-  if(active===on)return;active=on;
-  for(const b of blocks)b.toggleAttribute('data-fs-study-lines',on);
-  if(on){
+ // Keep line spacing stable while suspending offscreen measurement and SVG work.
+ let expanded=false;
+ function show(on,near=on){
+  if(expanded!==on){
+   expanded=on;host.style.display=on?'block':'none';for(const b of blocks)b.toggleAttribute('data-fs-study-lines',on);
+   if(!on){summary.style.removeProperty('margin-top');box.removeAttribute('data-fs-study-anchor')}
+  }
+  if(active===near)return;active=near;
+  if(active){
+   if(!host.isConnected)box.append(host);
    if(getComputedStyle(box).position==='static')box.setAttribute('data-fs-study-anchor','');
    observer.observe(box);for(const b of blocks)observer.observe(b);
-   stem.addEventListener('load',schedule,true);document.fonts.ready.then(schedule);schedule();
+   stem.addEventListener('load',schedule,true);if(document.fonts.status==='loading')document.fonts.ready.then(schedule);
+   // ResizeObserver delivers the initial size. Do not draw twice on entry.
   }else{
-   summary.style.removeProperty('margin-top');
-   box.removeAttribute('data-fs-study-anchor');observer.disconnect();stem.removeEventListener('load',schedule,true);
-   cancelAnimationFrame(frame);frame=0;svg.replaceChildren();
+   observer.disconnect();stem.removeEventListener('load',schedule,true);
+   cancelAnimationFrame(frame);frame=0;
   }
  }
  return {items,show,dispose(){show(false);host.remove()}};
+}
+
+// Keep original images intact for zoom, copy and follow-up requests.
+function pictureNotes(images,nodes,marks,isCurrent){
+ if(!Array.isArray(marks)||!marks.length)return null;
+ const entries=[];
+ // Some vision providers wrap labels, number options separately or send normalized coordinates.
+ marks=marks.slice(0,48).flatMap(m=>{
+  if(!m||typeof m!=='object')return [];
+  const label=String(m.image??m.label??'').normalize('NFKC').replace(/[【】\[\]\s]/g,'');
+  const pool=images.filter(x=>!x.formula);
+  let item=pool.find(x=>x.label===label);
+  if(!item&&/^图?\d+$/.test(label))item=images[Number(label.replace('图',''))-1];
+  if(!item){const prefix=label.match(/^(题干|材料|[A-Z])/i)?.[1].toUpperCase();const matches=pool.filter(x=>prefix?x.label.startsWith(prefix):!label);if(matches.length===1)item=matches[0]}
+  const raw=m.box??m.bbox;if(!item||!Array.isArray(raw)||raw.length!==4)return [];
+  if(!raw.every(x=>typeof x==='number'||typeof x==='string'&&x.trim()))return [];
+  const box=raw.map(x=>Number(String(x).replace(/%$/,'')));
+  const scale=Math.max(...box)<=1&&!raw.some(x=>String(x).includes('%'))?100:1;
+  const kind=String(m.kind??m.type??'circle').toLowerCase();
+  return [{...m,image:item.label,kind:['ellipse','rect','box'].includes(kind)?'circle':kind,box:box.map(x=>x*scale)}];
+ });
+ for(const item of images){
+  const img=nodes.get(item);
+  if(item.formula||!img?.isConnected)continue;
+  const valid=marks.slice(0,48).filter(m=>{
+   if(m?.image!==item.label||!['circle','underline','line','arrow'].includes(m.kind))return false;
+   if(!Array.isArray(m.box)||m.box.length!==4||!m.box.every(x=>Number.isFinite(x)&&x>=0&&x<=100))return false;
+   const [x,y,r,b]=m.box;
+   return m.kind==='circle'?x<r&&y<b:m.kind==='underline'?x<r:x!==r||y!==b;
+  }).slice(0,12);
+  if(!valid.length)continue;
+  const host=document.createElement('fenbi-study-ink'),root=host.attachShadow({mode:'closed'});
+  host.setAttribute('aria-hidden','true');
+  host.style.cssText='all:initial;position:absolute;inset:0 auto auto 0;width:0;height:0;overflow:visible;z-index:2;pointer-events:none;user-select:none';
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.style.cssText='position:absolute;pointer-events:none;overflow:hidden';root.append(svg);
+  const anchor=img.closest('p,.input-text,.material-content,.question-choice-container')||img.parentElement;
+  if(getComputedStyle(anchor).position==='static'||anchor.querySelector(':scope > [data-fs-picture-anchor]'))host.setAttribute('data-fs-picture-anchor','');
+  anchor.append(host);entries.push({anchor,img,host,svg,valid,shared:item.label.startsWith('材料')});
+ }
+ if(!entries.length)return null;
+ const palette=['#bf431e','#007970','#415fc0','#974491','#8f5a04','#276f93'];
+ let index=0;
+ for(const entry of entries)for(const mark of entry.valid)mark.color=palette[index++%palette.length];
+ let active=false,frame=0;
+ function draw(){
+  frame=0;
+  const current=isCurrent();
+  for(const entry of entries){
+   const {host,img,svg,valid,shared}=entry;
+   const visible=active&&(!shared||current);
+   svg.style.display=visible?'block':'none';if(!visible)continue;
+   const rect=img.getBoundingClientRect(),origin=host.getBoundingClientRect();
+   const w=rect.width,h=rect.height;if(!w||!h){svg.style.display='none';continue}
+   const geometry=[w,h,rect.left-origin.left,rect.top-origin.top].join(',');
+   if(entry.geometry===geometry)continue;
+   entry.geometry=geometry;svg.replaceChildren();
+   Object.assign(svg.style,{left:(rect.left-origin.left)+'px',top:(rect.top-origin.top)+'px',width:w+'px',height:h+'px'});
+   function shape(tag,attrs){const el=document.createElementNS(svg.namespaceURI,tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v);svg.append(el);return el}
+   for(const m of valid){
+    let [x,y,r,b]=m.box.map((v,i)=>v*(i%2?h:w)/100);
+    const {color}=m;
+    const pen={stroke:color,'stroke-width':1.9,'stroke-linecap':'round',fill:'none'};
+    if(m.kind==='circle')shape('ellipse',{...pen,cx:(x+r)/2,cy:(y+b)/2,rx:(r-x)/2,ry:(b-y)/2});
+    else{
+     if(m.kind==='underline')y=b=Math.min(h-1,b);
+     shape('line',{...pen,x1:x,y1:y,x2:r,y2:b});
+     if(m.kind==='arrow'){
+      const angle=Math.atan2(b-y,r-x),size=Math.min(9,Math.hypot(r-x,b-y)*.4);
+      for(const a of [angle-.48,angle+.48])shape('line',{...pen,x1:r,y1:b,x2:r-size*Math.cos(a),y2:b-size*Math.sin(a)});
+     }
+    }
+   }
+  }
+ }
+ function refresh(){if(active&&!frame)frame=requestAnimationFrame(draw)}
+ const observer=new ResizeObserver(refresh);
+ function show(on){
+  if(on===active)return;active=on;
+  if(on){for(const {host,img,anchor} of entries){host.style.display='block';observer.observe(img);observer.observe(anchor);img.addEventListener('load',refresh)}refresh()}
+  else{cancelAnimationFrame(frame);frame=0;observer.disconnect();for(const {host,img} of entries){host.style.display='none';img.removeEventListener('load',refresh)}}
+ }
+ return {refresh,show,dispose(){show(false);for(const e of entries)e.host.remove()}};
 }
