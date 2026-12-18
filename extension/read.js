@@ -682,9 +682,9 @@ function mount(card,stem){
    state.figures?.dispose();state.figures=next;state.syncVisuals();d.imageMarks=marks;return true;
   }
   annotate(d);
-  const category=report?.categories?.get(card)||major(document.title);
   const spatial=d.spatial===true||/六面体|正方体|立方体|三视图|立体拼合|空间折叠|多面体|截面/.test([report?.rowByCard?.get(card)?.topic,...question.sentences.map(s=>s.text)].join(' '));
-  if((spatial||question.isFigureReasoning||d.needsAnimation===true)&&category!=='言语理解')field.placeholder='追问或生成动画。效果不佳可改提示词，仍有误可能是模型识图受限。';
+  field.placeholder=images.some(img=>!img.formula)?'追问或生成动画。效果不佳可改提示词，仍有误可能是模型识图受限。':
+   question.material?'追问或生成动画，例如“结合材料演示本题思路”':'追问或生成动画，例如“分步演示解题过程”';
   const versions=[];let current=-1,picker,select;
   function activate(index){
    const version=versions[index];
@@ -713,10 +713,8 @@ function mount(card,stem){
    try{
     // Supply drawing instructions only for explicit requests or edits to an existing scene.
     const explicit3D=/(?:三维|3\s*d|立体(?:图|模型|展示|显示|还原|效果)|空间模型)/i.test(text)&&!/不要|不用|无需|不需要|别用/.test(text);
-    const drawFigure=(question.isFigureReasoning||spatial)&&(
-     /(?<!不要|不用|无需|不需要|别|不)(?:绘[制出图]|画\s*(?:图|一下|出|上|进|到|在|一画|下|个|题干|原图|选项|[A-Z]\s*项)|(?:一起|也|都|只|补)画)/i.test(text)||
-     (current>=0&&/题干|原图|选项|[A-Z]\s*项/i.test(text)&&/加上|加进|加入|补上|带上|放在一起/.test(text))
-    );
+    const drawFigure=/(?<!不要|不用|无需|不需要|别|不)(?:绘[制出图]|画\s*(?:图|一下|出|上|进|到|在|一画|下|个|题干|材料|原图|选项|[A-Z]\s*项)|(?:一起|也|都|只|补)画)/i.test(text)||
+     (current>=0&&/题干|材料图|原图|选项|[A-Z]\s*项/i.test(text)&&/加上|加进|加入|补上|带上|放在一起/.test(text));
     const animation=explicit3D||drawFigure||/动画|演示|动图|动态展示|动起来|模拟一下|建模|折叠过程|旋转过程|折起来|拼起来|搭出来|画出立体|还原立体/.test(text)||
      (spatial&&/转一下|转一圈|换个视角|分层看|拆开看|展开看看|折叠一下/.test(text))||
      (current>=0&&/重画|重绘|重新生成|换个|改成|调整|转动|旋转|放慢|加快|视角|镜头|倒放|翻转|折叠|拆开|分步/.test(text));

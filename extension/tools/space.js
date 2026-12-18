@@ -42,6 +42,10 @@ function drawFlat(w,h){
   if(opacity===0)continue;
   ctx.save();ctx.translate(x,y);ctx.rotate(angle*Math.PI/180);ctx.scale(sx,sy);ctx.globalAlpha=opacity;
   ctx.beginPath();ctx.strokeStyle=shape.accent===true?'#008674':ink;ctx.fillStyle=ctx.strokeStyle;ctx.lineWidth=2/scale;
+  if(shape.type==='text'){
+   ctx.font=`600 ${14/scale}px "Microsoft YaHei",sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';
+   ctx.fillText(shape.text,...shape.center);ctx.restore();continue;
+  }
   if(shape.dashed===true)ctx.setLineDash([4/scale,4/scale]);
   if(shape.type==='circle'||shape.type==='dot')ctx.arc(...shape.center,shape.type==='circle'?shape.radius:2,0,Math.PI*2);
   else{for(const p of shape.points)ctx.lineTo(...p);if(shape.type==='polygon')ctx.closePath()}

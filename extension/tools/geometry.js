@@ -88,8 +88,9 @@ function planar({shapes,captions}){
  check(list(shapes,1,64));
  const pair=p=>list(p,2,2)&&p.every(n=>Number.isFinite(n)&&Math.abs(n)<=200);
  const figures=shapes.map(s=>{
-  check(['line','polygon','circle','dot'].includes(s?.type));
-  if(s.type==='circle'||s.type==='dot')check(pair(s.center)&&(s.type==='dot'||Number.isFinite(s.radius)&&s.radius>0&&s.radius<=100));
+  check(['line','polygon','circle','dot','text'].includes(s?.type));
+  if(s.type==='text')check(pair(s.center)&&typeof s.text==='string'&&s.text.trim()&&s.text.length<=12);
+  else if(s.type==='circle'||s.type==='dot')check(pair(s.center)&&(s.type==='dot'||Number.isFinite(s.radius)&&s.radius>0&&s.radius<=100));
   else check(list(s.points,s.type==='polygon'?3:2,64)&&s.points.every(pair));
   const frames=s.keys??[[0,0,0]];
   check(list(frames,1,12));
