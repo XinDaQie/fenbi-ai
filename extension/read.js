@@ -1,4 +1,8 @@
 (()=>{
+// Standalone question links reuse one path for different sets of questions.
+const standalone=()=>/^\/ti\/view\/questions\/solution\/?$/.test(location.pathname);
+const isSolutionPage=()=>location.pathname.startsWith('/ti/exam/solution/')||standalone();
+const solutionKey=()=>standalone()?location.pathname+'?'+(new URLSearchParams(location.search).get('questionIds')||''):location.pathname;
 const mounted=new Map(),stemSel='.question-choice-container > app-format-html';
 const stable=x=>x?.textContent?.trim()||'';
 const txt=x=>x?.innerText?.trim()||'';
@@ -49,7 +53,11 @@ nav{display:flex;flex-direction:column;max-height:76vh;gap:7px}nav>button{font-s
 .panel{position:fixed;top:16vh;right:var(--tools-offset,51px);width:min(540px,calc(100vw - var(--tools-offset,51px) - 10px));max-height:77vh;overflow:auto;overscroll-behavior:contain;padding:14px;scrollbar-width:thin;overflow-wrap:anywhere}
 .panel>header .batchModel{min-width:0;max-width:calc(100% - 115px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:1px 7px;border:1px solid #beddd8;border-radius:6px;background:#f6fffc;color:#37645f;font:12px/18px 'Segoe UI','Microsoft YaHei',sans-serif}
 .panel>header .close{margin-left:auto}
-.panel>header{touch-action:none;cursor:move;user-select:none}nav>.compact{background:#ecf2f5;color:#24545b;padding:2px 0}
+.panel>header{touch-action:none;cursor:move;user-select:none}
+nav>.compact{display:grid;place-items:center;flex:none;height:24px;padding:0;border-radius:7px;background:#edf4f5;color:#28675f}
+nav>.compact::before{content:'';width:6px;height:6px;box-sizing:content-box;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:translateX(2px) rotate(135deg)}
+nav>.compact:hover{background:#d6ebe6;color:#12574f}
+nav>.compact:focus-visible{outline:2px solid #328978;outline-offset:-2px}
 nav[data-small]>:not(.compact){display:none}
 .panel>header,.summary header{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.panel>header{justify-content:space-between;margin-bottom:10px}.close{background:#edf3f5;color:#38505b;padding:1px 9px;font-size:19px}
 
@@ -62,10 +70,12 @@ nav[data-slim]{--number-width:calc(var(--rail) - 4px);padding:2px 1px;gap:3px}
 nav[data-slim] .chart{gap:3px}nav[data-slim] .chart button{font-size:12px}
 nav[data-slim] .chart button.slow::before{width:8px;height:8px}
 nav[data-slim] .category{font-size:11px;line-height:14px;padding:4px 0}
-nav[data-small]{width:29px;padding:3px}
-nav[data-small]>.compact{height:30px;font:20px/1 'Segoe UI',sans-serif}
-nav[data-small][data-edge]{width:17px;padding:0;border-radius:0 8px 8px 0;border-left:0;box-shadow:0 2px 7px #19384618}
-nav[data-small][data-edge]>.compact{height:42px;border-radius:inherit;background:#e3f1ef;color:#135d53}
+nav[data-small]{width:21px;padding:0;border-radius:0 9px 9px 0;border-color:#cbdedc;border-left:0;background:#e3f1ef;box-shadow:0 2px 7px #19384614}
+nav[data-small]>.compact{height:40px;border-radius:inherit;background:transparent}
+nav[data-small]>.compact:hover{background:#d6ebe6}
+nav[data-small]>.compact::before{transform:translateX(-2px) rotate(-45deg)}
+nav[data-small][data-edge]{width:16px}
+nav[data-small][data-edge]>.compact{height:42px}
 nav[data-small][data-corner]{position:fixed;left:0;top:5px}
 @media (prefers-reduced-motion:no-preference){
  nav{animation:navEnter .14s ease-out}nav[data-small]{animation:tabEnter .14s ease-out}
@@ -445,18 +455,46 @@ function syncSources(active){
 // Fenbi keeps the text mounted. The active down arrow means already collapsed.
 const solutions=new Map(),manualSolutions=new Set();
 let prefsReady=false,solutionPath='';
-const collapsed=toggle=>toggle.classList.contains('toggle-btn-active')||toggle.parentElement?.classList.contains('result-common-container-toggle');
+const collapsed=toggle=>toggle.classList.contains('toggle-btn-active');
+// Capture intent even when Fenbi replaces the button between scans.
+window.addEventListener('click',e=>{
+ if(!e.isTrusted||!pagePrefs.foldSolution||!isSolutionPage())return;
+ const toggle=e.target.closest?.('.ti-container .result-common-container > .toggle-btn');
+ if(!toggle)return;
+ const box=toggle.parentElement,section=box.querySelector('[id^="section-solution-"]');
+ if(!section)return;
+ if(solutionPath!==solutionKey()){manualSolutions.clear();solutionPath=solutionKey()}
+ const id=section.id,first=!manualSolutions.has(id),guarded=box.hasAttribute('data-fs-lite-fold');
+ manualSolutions.add(id);box.removeAttribute('data-fs-lite-fold');solutions.delete(toggle);
+ if(!first||(!guarded&&!collapsed(toggle)))return;
+ // If the native panel was already open under the CSS guard, don't close it.
+ if(!collapsed(toggle))e.stopImmediatePropagation();
+ // A late native reset can undo the first expansion. Retry once, never after
+ // another user click, a preference change, or navigation to another paper.
+ const path=solutionKey();
+ function cancel(next){
+  if(next.isTrusted&&next.target.closest?.('.result-common-container')?.querySelector('[id^="section-solution-"]')?.id===id)finish();
+ }
+ function finish(){clearTimeout(timer);window.removeEventListener('click',cancel,true)}
+ const timer=setTimeout(()=>{
+  finish();
+  if(path!==solutionKey()||!manualSolutions.has(id)||!pagePrefs.foldSolution)return;
+  const current=document.getElementById(id)?.closest('.result-common-container')?.querySelector(':scope > .toggle-btn');
+  if(current&&collapsed(current))current.click();
+ },350);
+ window.addEventListener('click',cancel,true);
+},true);
 function syncPage(active){
  syncSources(active);
  document.documentElement.toggleAttribute('data-fs-lite-hide-card',active&&pagePrefs.hideAnswerCard);
  if(!prefsReady)return;
  const fold=active&&pagePrefs.foldSolution;
- if(!fold||solutionPath!==location.pathname)manualSolutions.clear();
- solutionPath=location.pathname;
+ if(!fold||solutionPath!==solutionKey())manualSolutions.clear();
+ solutionPath=solutionKey();
  for(const [toggle,entry] of solutions){
   const same=toggle.isConnected&&entry.box===toggle.parentElement&&entry.id===entry.box.querySelector('[id^="section-solution-"]')?.id;
   if(fold&&same&&entry.path===solutionPath)continue;
-  toggle.removeEventListener('click',entry.manual,true);solutions.delete(toggle);
+  solutions.delete(toggle);
   entry.box.removeAttribute('data-fs-lite-fold');
   if(!fold&&same&&entry.restore&&collapsed(toggle))toggle.click();
  }
@@ -466,24 +504,13 @@ function syncPage(active){
   const box=toggle.parentElement,id=box.querySelector('[id^="section-solution-"]')?.id;
   if(!id||manualSolutions.has(id))continue;
   const entry={path:solutionPath,id,box,restore:!collapsed(toggle)};
-  // Keep the native header visible even if Fenbi resets its animation after loading.
-  // Only a real click should release the default fold, never a script's click().
-  entry.manual=e=>{
-   if(!e.isTrusted)return;
-   manualSolutions.add(id);entry.restore=false;
-   box.removeAttribute('data-fs-lite-fold');
-   toggle.removeEventListener('click',entry.manual,true);
-   // If Fenbi already reopened underneath, removing the guard is the first expand.
-   if(!collapsed(toggle))e.stopImmediatePropagation();
-  };
   solutions.set(toggle,entry);
   box.setAttribute('data-fs-lite-fold','');
-  toggle.addEventListener('click',entry.manual,true);
   if(entry.restore)toggle.click();
  }
 }
 const changedPrefs=new Set();
-const refreshPage=()=>syncPage(location.pathname.startsWith('/ti/exam/solution/'));
+const refreshPage=()=>syncPage(isSolutionPage());
 chrome.storage.local.get(Object.keys(pagePrefs)).then(values=>{
  for(const key of Object.keys(pagePrefs))if(!changedPrefs.has(key))pagePrefs[key]=values[key]!==false;
 }).catch(()=>{}).finally(()=>{prefsReady=true;refreshPage()});
@@ -670,7 +697,7 @@ function stats(){
   const info=c.querySelector('app-solution-overall');if(!info)continue;seen.add(n);
   const rate=stable(info.querySelector('.correct-rate')).replace(/\s/g,'').match(/^(\d+(?:\.\d+)?)%$/);
   const v=rate&&Number(rate[1])<=100?Number(rate[1]):null;
-  const result=questionResult(c,info);
+  const result=standalone()&&info.closest('.analysis-only')?'未知':questionResult(c,info);
   const point=c.querySelector('[id^="section-keypoint-"]');
   const labels=[...(point?.querySelectorAll('.solution-keypoint-item-name')||[])].map(stable);
   const topic=labels.length?labels.slice(0,2).join(' · '):stable(point).replace(/^考点\s*/,'');
@@ -782,14 +809,16 @@ function drawReview(details,view,rows,blocks,exam){
  const average=averageScoreRate(rows,exam.total);
  const overview=add(details,'div','','overview'),summary=add(overview,'div','','totals');
  const rate=add(summary,'div','','siteRate');rate.title=average.note;
- add(rate,'span','本套题的全站平均得分率');add(rate,'strong',average.label);
- const counts=add(summary,'div','','counts');
- for(const [name,value,cls] of [['答对',`${count('正确')}/${known.length}`,'right'],['达标',passed,'passed'],['超时',late.size,'late'],['错题',count('错误'),'wrong'],['未答',count('未答'),'blank']]){
-  const cell=add(counts,'div','',cls);add(cell,'span',name);add(cell,'b',String(value));
-  if(cls==='passed')cell.title='有用时记录、答对且未超时的题目';
-  if(cls==='late')cell.title='已答且超过目标用时的题目，可能与错题重叠';
+ add(rate,'span',standalone()&&rows.length===1?'全站正确率':'本套题的全站平均得分率');add(rate,'strong',average.label);
+ if(known.length){
+  const counts=add(summary,'div','','counts');
+  for(const [name,value,cls] of [['答对',`${count('正确')}/${known.length}`,'right'],['达标',passed,'passed'],['超时',late.size,'late'],['错题',count('错误'),'wrong'],['未答',count('未答'),'blank']]){
+   const cell=add(counts,'div','',cls);add(cell,'span',name);add(cell,'b',String(value));
+   if(cls==='passed')cell.title='有用时记录、答对且未超时的题目';
+   if(cls==='late')cell.title='已答且超过目标用时的题目，可能与错题重叠';
+  }
  }
- const missing=[exam.total>rows.length?`已读取 ${rows.length}/${exam.total} 题`:'',rows.length>known.length?`${rows.length-known.length} 题结果未知`:''].filter(Boolean);
+ const missing=[exam.total>rows.length?`已读取 ${rows.length}/${exam.total} 题`:'',known.length&&rows.length>known.length?`${rows.length-known.length} 题结果未知`:''].filter(Boolean);
  if(missing.length)add(overview,'small',missing.join(' · '));
  const levels=add(overview,'div','','levels');
  for(const level of ['简单','中等','较难','未分档']){
@@ -802,7 +831,9 @@ function drawReview(details,view,rows,blocks,exam){
  const numbers=add(details,'div','','numbers');
  for(const {name,items,right,seconds,mean} of blocks){
   const area=add(numbers,'section','','major'),head=add(area,'header');
-  add(head,'b',name);add(head,'strong',`${right}/${items.length} · ${pct(right,items.length)}`);
+  add(head,'b',name);
+  const recorded=standalone()?items.filter(r=>r.result!=='未知').length:items.length;
+  add(head,'strong',recorded?`${right}/${recorded} · ${pct(right,recorded)}`:`${items.length} 题`);
   const times=add(head,'div','','times');
   if(seconds!=null)add(times,'span','用时 '+duration(seconds));
   if(mean!=null)add(times,'span','均时 '+duration(mean));
@@ -923,7 +954,7 @@ function batchControls(view,tools,blocks,job){
   const {rows}=queue();if(job.running||!profilesLoaded||!rows.length||report!==view)return;
   const controller=new AbortController(),{signal}=controller;
   const profile=profiles.active;Object.assign(job,{controller,started:performance.now(),running:true,stop:false,web:webPrefs.get(profile)===true,done:0,total:rows.length,message:'准备题目…'});refresh();
-  const current=()=>report===view&&location.pathname===view.path;
+  const current=()=>report===view&&solutionKey()===view.path;
   const timer=setInterval(()=>{if(current())report.updateClock()},100);
   const errors=[];let success=0,cursor=0;
   const valid=r=>current()&&r.c.isConnected&&report.byNumber.get(r.n)===r.c;
@@ -984,7 +1015,6 @@ function responsiveNav(view,nav,compact,toolbox){
   nav.toggleAttribute('data-edge',mode==='edge'||mode==='corner');
   nav.toggleAttribute('data-corner',mode==='corner');
   nav.toggleAttribute('data-small',small);
-  compact.textContent=small?'›':'‹';
   compact.setAttribute('aria-label',small?'展开题号':'收起题号');
   compact.setAttribute('aria-expanded',String(!small));
   if(opening&&view.selected)view.reveal(view.selected);
@@ -1076,8 +1106,8 @@ function syncCards(rows,keep){
  }
 }
 function scan(){
- const path=location.pathname;
- const active=path.startsWith('/ti/exam/solution/');
+ const path=solutionKey();
+ const active=isSolutionPage();
  syncPage(active);
  if(!active){markTimes();if(report)clear();return}
  if(report&&report.path!==path)clear();
@@ -1148,7 +1178,7 @@ function scan(){
   header.onpointermove=ev=>clampPanel(ev.clientX-dx,ev.clientY-dy);
   header.onlostpointercapture=()=>{header.onpointermove=null};
  };
- shadow.addEventListener('click',e=>{if(e.target.closest('.kit .blocks,.kit .cube,.kit .shape,.kit .notes')&&(job.open||panel.querySelector('.review')))close()},true);
+ shadow.addEventListener('click',e=>{if(e.target.closest('.kit .handle,.kit .blocks,.kit .cube,.kit .shape,.kit .notes')&&(job.open||panel.querySelector('.review')))close()},true);
  view.reposition=()=>{if(panel.style.left)clampPanel(panel.offsetLeft,panel.offsetTop)};
  shadow.addEventListener('keydown',e=>{if(e.key==='Escape')view.dismiss()});
  batchControls(view,toolbox,blocks,job);toolbox.addWindows();
@@ -1194,7 +1224,7 @@ function scan(){
   markTimes(view.rows,view.categories,view.buttons);
  };
  view.syncChart();
- const compact=button(nav,'‹',()=>{close();view.toggleNav()},'compact');
+ const compact=button(nav,'',()=>{close();view.toggleNav()},'compact');
  view.updateBatch();document.body.append(host);responsiveNav(view,nav,compact,toolbox);track();
 }
 let frame=0;
@@ -1221,9 +1251,9 @@ let scheduled=false;
 function schedule(){if(!scheduled){scheduled=true;setTimeout(()=>{scheduled=false;scan()},125)}}
 // Ignore insertions of our own explanations. Fenbi layout and data changes still trigger a scan.
 const observer=new MutationObserver(records=>{
- if(!report&&!location.pathname.startsWith('/ti/exam/solution/'))return;
+ if(!report&&!isSolutionPage())return;
  if(records.every(r=>r.type==='childList'&&!r.removedNodes.length&&[...r.addedNodes].every(n=>n.nodeType===1&&n.localName.startsWith('fenbi-study-'))))return;
- if(report?.path!==location.pathname||records.some(r=>(r.target.nodeType===1?r.target:r.target.parentElement)?.closest('.ti-container,.chapter-container,.chapter-card,.material-content,app-materials,app-material')||[...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&(n.matches('.ti-container,.chapter-container,.chapter-card,fenbi-study-lite')||n.querySelector('.ti-container,.chapter-container,.chapter-card')))))schedule();
+ if(report?.path!==solutionKey()||records.some(r=>(r.target.nodeType===1?r.target:r.target.parentElement)?.closest('.ti-container,.chapter-container,.chapter-card,.material-content,app-materials,app-material')||[...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&(n.matches('.ti-container,.chapter-container,.chapter-card,fenbi-study-lite')||n.querySelector('.ti-container,.chapter-container,.chapter-card')))))schedule();
 });
 observer.observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['src']});
 // Outside the closed shadow root, internal clicks are retargeted to the host.

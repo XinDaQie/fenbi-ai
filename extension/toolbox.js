@@ -13,19 +13,40 @@ function mountLiteToolbox(root){
  .kit button:is(:hover,:focus-visible) span{opacity:1;visibility:visible;transform:translateX(0)}
  .kit.slim{padding:4px 1px}.kit.slim button{width:24px;height:30px}
  .kit button span{right:var(--tools-offset,51px)}
- .kit.edge{top:calc(50vh - 22px);border-radius:9px 0 0 9px}.kit.edge.open{top:max(68px,calc(50vh - 123px))}.kit.edge.open button span{right:51px}
- .kit.edge:not(.open){padding:0;box-shadow:none}.kit.edge:not(.open) button:not(.handle){display:none}
- .kit .handle{display:none}.kit.edge .handle{display:flex;width:100%;height:23px;color:#245e58;background:#e3f1ef;font:20px/1 'Segoe UI',sans-serif}
- .kit.edge:not(.open) .handle{width:14px;height:43px}
+ .kit.edge{top:calc(50vh - 22px)}.kit.edge.open{top:max(68px,calc(50vh - 123px))}.kit.edge.open button span{right:51px}
+ .kit.open .handle{align-self:stretch;width:auto;height:24px;border-radius:7px;background:#edf4f5}
+ .kit .handle{display:grid;place-items:center;color:#28675f}
+ .kit .handle::before{content:'';width:6px;height:6px;box-sizing:content-box;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:translateX(2px) rotate(135deg)}
+ .kit.open .handle::before{transform:translateX(-2px) rotate(-45deg)}
+ .kit:not(.open){padding:0;border-radius:9px 0 0 9px;background:#e3f1ef;border-color:#cbdedc;box-shadow:0 2px 7px #19384614}
+ .kit:not(.open) button:not(.handle){display:none}
+ .kit:not(.open) .handle{width:20px;height:40px;border-radius:inherit}
+ .kit.edge:not(.open) .handle{width:15px;height:42px}
+ .kit .handle:hover{background:#d6ebe6;color:#12574f}
  @media(prefers-reduced-motion:no-preference){.kit button{transition:background-color .16s,color .16s}.kit button span{transition:transform .17s ease-out,opacity .14s,visibility .17s}}`;
  const rail=document.createElement('div');rail.className='kit';rail.setAttribute('role','group');rail.setAttribute('aria-label','学习工具');root.prepend(style,rail);
  const handle=document.createElement('button');handle.className='handle';handle.type='button';rail.append(handle);
  function expand(on){
-  rail.classList.toggle('open',on);handle.textContent=on?'›':'‹';
+  rail.classList.toggle('open',on);
   handle.setAttribute('aria-expanded',String(on));handle.setAttribute('aria-label',on?'收起学习工具':'展开学习工具');
  }
- handle.onclick=()=>expand(!rail.classList.contains('open'));expand(false);
- function dismiss(){if(rail.classList.contains('open'))expand(false)}
+ let manual=false,touched=false;
+ const narrow=()=>rail.classList.contains('edge');
+ handle.onclick=()=>{
+  const opening=!rail.classList.contains('open');
+  if(!narrow()){
+   touched=true;manual=!opening;
+   chrome.storage.local.set({liteToolsCollapsed:manual}).catch(()=>{});
+  }
+  expand(opening);
+ };
+ expand(true);
+ chrome.storage.local.get('liteToolsCollapsed').then(values=>{
+  if(touched)return;
+  manual=values.liteToolsCollapsed===true;
+  if(!narrow())expand(!manual);
+ }).catch(()=>{});
+ function dismiss(){if(narrow()&&rail.classList.contains('open'))expand(false)}
  root.addEventListener('click',e=>{if(!handle.contains(e.target))dismiss()},true);
  function icon(b,path){
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),line=document.createElementNS(svg.namespaceURI,'path');
@@ -57,7 +78,7 @@ function mountLiteToolbox(root){
  },align(gap){
   const layout=gap>=43?'icons':gap>=27?'slim':'edge';
   if(rail.classList.contains(layout))return;
-  dismiss();rail.className='kit '+layout;
+  rail.className='kit '+layout;expand(!narrow()&&!manual);
   root.host.style.setProperty('--tools-offset',(gap>=43?51:gap>=27?35:23)+'px');
  }};
 }

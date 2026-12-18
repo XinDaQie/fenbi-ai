@@ -14,7 +14,7 @@ if(location.protocol==='https:'){
  function sync(){
   const root=document.documentElement;if(!root)return;
   const exercise=location.pathname.startsWith('/ti/exam/exercise/');
-  active=exercise||location.pathname.startsWith('/ti/exam/solution/');
+  active=exercise||/^\/ti\/view\/questions\/solution\/?$/.test(location.pathname)||location.pathname.startsWith('/ti/exam/solution/');
   root.classList.toggle('fs-exercise',exercise&&hide);
   root.toggleAttribute('data-lite-reading',active&&!!reading);
   root.toggleAttribute('data-lite-font',active&&!!studyReading.fonts[reading?.font]);

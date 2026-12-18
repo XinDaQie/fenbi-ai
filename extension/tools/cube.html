@@ -4,8 +4,12 @@
 *{box-sizing:border-box}body{margin:0;color:#25364a;font:13px 'Microsoft YaHei',sans-serif;background:#f5f8fb;color-scheme:only light}
 header,button,.tools,.row{display:flex;align-items:center;gap:6px}header{min-height:56px;padding:10px 18px;background:white;border-bottom:1px solid #dde6ee;flex-wrap:wrap}strong{font-size:16px;margin-right:18px}svg{width:21px;height:21px;stroke:#167a87;fill:none;stroke-width:1.7;stroke-linejoin:round}button{font:inherit;border:0;color:inherit;cursor:pointer;background:transparent;border-radius:7px;padding:8px 11px;justify-content:center;white-space:nowrap;transition:background .15s,transform .15s}button:enabled:hover{background:#eaf0f6}button:active{transform:scale(.95)}button:disabled{opacity:.35;cursor:default}.tools{background:#f0f4f7;padding:3px;border-radius:10px}.tools button[aria-pressed=true]{background:white;box-shadow:0 1px 4px #153f5120;color:#116b78}.space{flex:1}
 main{flex:1;position:relative;background:radial-gradient(ellipse,#fff,#eef3f9);min-height:200px}body{height:100dvh;display:flex;flex-direction:column}
-#stage{position:absolute;inset:0;display:grid;place-items:center;touch-action:none;cursor:grab;user-select:none}#stage:active{cursor:grabbing}
+#stage{overflow:clip;position:absolute;inset:0;display:grid;place-items:center;touch-action:none;cursor:grab;user-select:none}#stage:active{cursor:grabbing}
 #cube{--side:min(48vw,calc((100dvh - 125px)*.51));position:relative;width:var(--side);height:var(--side);transform-style:preserve-3d;pointer-events:none}
+/* The grid shares the cube transform but never receives drawing gestures. */
+#ground{position:absolute;inset:-125%;pointer-events:none;backface-visibility:hidden;transform:rotateX(90deg) translateZ(calc(var(--side) * -.52));opacity:var(--ground-alpha,1);background:linear-gradient(#8ba7c366 1px,transparent 1px),linear-gradient(90deg,#8ba7c366 1px,transparent 1px);background-size:calc(var(--side) / 4) calc(var(--side) / 4);mask-image:radial-gradient(closest-side,#000 30%,transparent 100%)}
+#ground::after{content:'';position:absolute;inset:0;margin:auto;width:var(--side);height:var(--side);background:#43699520;box-shadow:0 0 calc(var(--side) * .07) #43699530}
+@media(prefers-reduced-motion:no-preference){#cube.ease #ground{transition:opacity .32s ease-out}}
 .face{position:absolute;inset:0;backface-visibility:hidden;width:100%;height:100%;background:var(--paper);border:1px solid #526779;transform:var(--turn) translateZ(calc(var(--side) / 2));pointer-events:auto;cursor:crosshair;touch-action:none}
 .face.active{border-color:#167e8a;box-shadow:inset 0 0 0 1px #167e8a}.face:hover{background:white}#cube.ease{transition:transform .32s ease-out}
 #reset{position:absolute;top:14px;right:14px;border:1px solid #dae4ee;background:#fff}#tip{position:absolute;bottom:18px;width:100%;text-align:center;pointer-events:none}#selected{color:#146f7a;margin-right:10px}
@@ -13,5 +17,5 @@ main{flex:1;position:relative;background:radial-gradient(ellipse,#fff,#eef3f9);m
 @media(prefers-reduced-motion:reduce){#cube.ease,button{transition:none}}
 </style></head><body>
 <header><svg viewBox="0 0 24 24"><path d="M8 2h6v6h6v6h-6v6H8v-6H2V8h6zM8 8h6v6H8z"/></svg><strong>六面体</strong><div class="tools"><button id="pen" aria-pressed="true">画笔</button><button id="erase" aria-pressed="false">橡皮</button></div><span class="space"></span><button id="undo" disabled>↶ 撤销</button><button id="clear">清空当前面</button></header>
-<main><div id="stage"><div id="cube"></div></div><button id="reset">复位视图</button><small id="tip"><span id="selected"></span>在面上绘制 · 拖动空白处旋转</small></main>
+<main><div id="stage"><div id="cube"><div id="ground" aria-hidden="true"></div></div></div><button id="reset">复位视图</button><small id="tip"><span id="selected"></span>在面上绘制 · 拖动空白处旋转</small></main>
 <script src="cube.js"></script></body></html>

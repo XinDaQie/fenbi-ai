@@ -2,6 +2,8 @@
 const $=id=>document.getElementById(id),size=512,historyStack=[],faces=[];
 let current,erase=false,stroke=null,orbit=null,yaw=-32,pitch=-24;
 function orient(ease=false){
+ const elevation=Math.sin(-pitch*Math.PI/180);
+ $('cube').style.setProperty('--ground-alpha',Math.max(0,Math.min(1,(elevation-.02)/.32)));
  $('cube').classList.toggle('ease',ease);
  $('cube').style.transform=`rotateX(${pitch}deg) rotateY(${yaw}deg)`;
 }

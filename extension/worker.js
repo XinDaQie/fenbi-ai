@@ -1,3 +1,8 @@
+function solutionSender(url){
+ if(!url)return false;
+ const {origin,pathname}=new URL(url);
+ return origin==='https://spa.fenbi.com'&&(pathname.startsWith('/ti/exam/solution/')||/^\/ti\/view\/questions\/solution\/?$/.test(pathname));
+}
 async function openLibrary(){
  const url=chrome.runtime.getURL('notes.html');
  const pages=await chrome.runtime.getContexts({contextTypes:['TAB'],documentUrls:[url]});
@@ -15,7 +20,7 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
  if(s.id!==chrome.runtime.id)return;
  const modelOnly=m.action==='batchModel';
  if(modelOnly){
-  if(!s.url?.startsWith('https://spa.fenbi.com/ti/exam/solution/')||!/^(default|[a-f0-9]{32})$/.test(m.profile))return;
+  if(!solutionSender(s.url)||!/^(default|[a-f0-9]{32})$/.test(m.profile))return;
  }else if(s.url!==chrome.runtime.getURL('settings.html')||!['status','save','erase','test'].includes(m.action))return;
  const message=modelOnly?{action:'status',profile:m.profile}:m;
  const port=chrome.runtime.connectNative('com.fenbi.study.lite');let done=false;
@@ -26,7 +31,7 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
  port.postMessage(named?{...message,action:'profile/'+message.action}:message);return true;
 });
 chrome.runtime.onConnect.addListener(client=>{
- if(client.name!=='study-batch'||client.sender?.id!==chrome.runtime.id||!client.sender?.url?.startsWith('https://spa.fenbi.com/ti/exam/solution/'))return;
+ if(client.name!=='study-batch'||client.sender?.id!==chrome.runtime.id||!solutionSender(client.sender?.url))return;
  const controller=new AbortController(),{signal}=controller;
  let native,received=false;
  client.onDisconnect.addListener(()=>{controller.abort();native?.disconnect()});
@@ -160,7 +165,7 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
  if((quick||s.url===chrome.runtime.getURL('notes.html'))&&(quick?['notesList','notesWrite']:['notesList','notesBatch','notesWrite','notesDelete']).includes(m?.action)){
   chrome.runtime.sendNativeMessage('com.fenbi.study.lite',m).then(reply,()=>reply({error:'笔记助手未连接，请运行 Setup.cmd。'}));return true;
  }
- if(!s.url?.startsWith('https://spa.fenbi.com/ti/exam/solution/'))return;
+ if(!solutionSender(s.url))return;
  const file=toolPages.get(m?.action);
  if(!file)return;
  const url=chrome.runtime.getURL(file);
