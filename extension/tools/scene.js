@@ -64,6 +64,64 @@ function guide(cell,cubes){
  ctx.beginPath();ctx.moveTo(...proj(foot));ctx.lineTo(...proj(sum(cell,[0,0,-.5])));ctx.stroke();
  const path=facePath(foot,2,[0,0,0]);ctx.fillStyle='#12916118';ctx.fill(path);ctx.stroke(path);ctx.restore();
 }
+function spin(a,{u,v},t){
+ const angle=t*Math.PI/2,d=a.slice(),c=Math.cos(angle),s=Math.sin(angle);
+ d[u]=a[u]*c-a[v]*s;d[v]=a[u]*s+a[v]*c;return d;
+}
+function rotated(pos,turn,t){
+ return sum(turn.pivot,spin(sum(pos,mul(turn.pivot,-1)),turn,t));
+}
+// A display-only overlay. Preview geometry is never added to faces or history.
+function previewTurn({p,turn,start,cells,blocked,time,step,index}){
+ const t=reduced.matches?1:Math.min(1,(performance.now()-time)/(turn?520:310));
+ if(t<1)repaint();
+ const phase=(1-Math.cos(Math.PI*t))/2,axes=turn?dirs.map(d=>spin(d,turn,phase)):dirs;
+ const ink=blocked?'#bd303f':'#007963';
+ const positions=start.flatMap((a,j)=>index!=null&&j!==index?[]:[{a,j,pos:t===1?cells[j]:turn?rotated(a,turn,phase):blend(a,cells[j],phase)}]);
+ const occupied=new Set(positions.map(q=>key(q.a)));
+ ctx.save();ctx.setLineDash([5,3]);ctx.lineWidth=1.7;
+ for(const {pos,j,a} of positions.sort((a,b)=>dot(a.pos,eye)-dot(b.pos,eye))){
+  axes.forEach((d,k)=>{
+   const side=dot(d,eye),sign=Math.sign(side);
+   if(Math.abs(side)<1e-7||occupied.has(key(sum(a,mul(dirs[k],sign)))))return;
+   const path=facePath(pos,k,mul(d,sign),axes);
+   ctx.fillStyle=blocked?'#ef46515c':p.black?.[j]?'#122735aa':'#35e7bb70';
+   ctx.fill(path);ctx.strokeStyle=ink;ctx.stroke(path);
+  });
+ }
+ if(!turn){
+  const points=positions.map(q=>proj(q.a));
+  const x=Math.min(W-20,Math.max(...points.map(p=>p[0]))+unit*.72+10);
+  const y=Math.max(45,Math.min(H-90,points.reduce((a,p)=>a+p[1],0)/points.length));
+  const delta=step*Math.max(32,Math.min(95,Math.abs(unit*down[2])));
+  const end=Math.max(16,Math.min(H-70,y-delta));
+  ctx.setLineDash([]);ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,end);
+  for(const sign of [-1,1]){ctx.moveTo(x,end);ctx.lineTo(x+sign*6,end+step*10)}
+  ctx.strokeStyle='white';ctx.lineWidth=6;ctx.stroke();ctx.strokeStyle=ink;ctx.lineWidth=3;ctx.stroke();
+  ctx.restore();return;
+ }
+ const {i,u,v,pivot}=turn;
+ const extent=Math.max(...start.map(a=>Math.abs(a[i]-pivot[i])))+1;
+ const axis=dirs[i],line=(a,b)=>{ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke()};
+ const top=proj(sum(pivot,mul(axis,extent)));
+ ctx.strokeStyle=ink;ctx.lineWidth=2;line(proj(sum(pivot,mul(axis,-extent))),top);
+ ctx.setLineDash([]);
+ // Choose a radial start whose projected arc stays readable even edge-on.
+ const radius=Math.max(.9,Math.max(...start.map(a=>Math.hypot(a[u]-pivot[u],a[v]-pivot[v])))+.65);
+ const offset=Math.atan2(dot(dirs[v],right),dot(dirs[u],right));
+ const angle=Math.hypot(right[u],right[v])>.25?offset-Math.PI*.75:Math.atan2(down[v],down[u])-Math.PI*.75;
+ const arc=Array.from({length:25},(_,k)=>{
+  const d=angle+k*Math.PI/48;
+  return proj(sum(pivot,sum(mul(dirs[u],radius*Math.cos(d)),mul(dirs[v],radius*Math.sin(d)))));
+ });
+ const [x,y]=arc.at(-1),prev=arc.at(-3),dir=Math.atan2(y-prev[1],x-prev[0]);
+ ctx.lineCap='round';ctx.beginPath();for(const pt of arc)ctx.lineTo(...pt);
+ for(const d of [-.52,.52]){ctx.moveTo(x,y);ctx.lineTo(x-12*Math.cos(dir+d),y-12*Math.sin(dir+d))}
+ ctx.strokeStyle='white';ctx.lineWidth=6;ctx.stroke();ctx.strokeStyle=ink;ctx.lineWidth=3;ctx.stroke();
+ ctx.font='bold 15px Segoe UI';ctx.fillStyle=ink;ctx.strokeStyle='white';ctx.lineWidth=4;
+ ctx.strokeText('XYZ'[i],top[0]+5,top[1]-5);ctx.fillText('XYZ'[i],top[0]+5,top[1]-5);
+ ctx.restore();
+}
 function draw(){
  const elapsed=motion?(performance.now()-motion.time)/(motion.camera?300:motion.turn?300:150):1;
  if(elapsed>=1){
@@ -79,20 +137,14 @@ function draw(){
  origin=cam?blend(cam.center,center,t):center;offset=cam?blend(cam.pan,pan,t):pan;
  ctx.clearRect(0,0,W,H);faces=[];ctx.lineJoin='round';
  // Rotate the local basis and the cube centers together, retaining rigid edges.
- function spin(a){
-  const {u,v}=motion.turn,angle=t*Math.PI/2,d=a.slice();
-  d[u]=a[u]*Math.cos(angle)-a[v]*Math.sin(angle);d[v]=a[u]*Math.sin(angle)+a[v]*Math.cos(angle);return d;
- }
  const cubes=[];
  for(const p of parts){
   const moving=motion?.p===p&&motion.start,rotating=moving&&motion.turn;
-  const axes=rotating?dirs.map(spin):dirs;
-  const midpoint=cells=>dirs.map((_,i)=>cells.reduce((total,c)=>total+c[i],0)/cells.length);
-  const start=rotating&&midpoint(moving),end=rotating&&midpoint(p.cells);
+  const axes=rotating?dirs.map(d=>spin(d,rotating,t)):dirs;
   p.cells.forEach((a,j)=>{
    let pos=a;
    if(moving){
-    pos=rotating?sum(blend(start,end,t),spin(sum(moving[j],mul(start,-1)))):blend(moving[j],a,t);
+    pos=rotating?rotated(moving[j],rotating,t):blend(moving[j],a,t);
    }
    if(drag?.preview&&p===drag.f.p)pos=drag.preview[j];
    cubes.push({p,a,local:rotating?moving[j]:a,pos,axes,black:p.black?.[j],z:dot(pos,eye),scale:motion?.added===a ? .25+.75*t : 1});
@@ -154,6 +206,18 @@ function draw(){
   // Internal faces are visible for inspection only.
   if(!ghost&&!internal)faces.push({p,a,t,neighbor});
  });
+ if(turnPreview&&(cur()!==turnPreview.p||cur().cells!==turnPreview.start||mode!=='move'||drag||
+    turnPreview.index!=null&&turnPreview.index!==selectedCell))turnPreview=null;
+ if(turnPreview&&!motion)previewTurn(turnPreview);
+ const hint=$('#turnHint');
+ hint.hidden=!turnPreview||!!motion;
+ if(!hint.hidden){
+  const {turn,step,blocked}=turnPreview;
+  const action=turn?'绕 '+'XYZ'[turn.i]+' 轴转 90°':step>0?'上移一格':'下移一格';
+  const label=action+' · '+(blocked?'红色虚影处已被占用':turn?'绿色虚影为旋转后的位置':'绿色虚影为移动后的位置');
+  if(hint.textContent!==label)hint.textContent=label;
+  hint.classList.toggle('blocked',turnPreview.blocked);
+ }
  if(mode==='float'){
   const i=planeAxis(),label=['深度 X','深度 Y','高度'][i]+' '+levels[i];
   if($('#level').textContent!==label)$('#level').textContent=label;
@@ -189,7 +253,7 @@ cv.onwheel=e=>{
  const delta=(e.deltaY||e.deltaX)*(e.deltaMode===1?16:1);
  zoom=Math.min(5,Math.max(.15,zoom*Math.exp(-.0015*delta)));draw();
 };
-cv.onpointerleave=window.onblur=()=>{hover=null;repaint()};
+cv.onpointerleave=window.onblur=()=>{hover=null;hideTurnPreview();repaint()};
 cv.onpointerdown=e=>{
  if(drag)return;if(motion){animate(null);draw()}cv.setPointerCapture(e.pointerId);hover=pointer(e);
  const {x,y}=hover,f=hit(x,y),kind=e.button?'pan':mode==='float'||!f?'view':mode==='move'?'piece':'edit';

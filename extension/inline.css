@@ -2,7 +2,7 @@
 [data-fs-study-lines],[data-fs-study-lines] p{line-height:calc(1em + 28px)!important}
 @media print{fenbi-study-ink{display:none!important}}
 fenbi-study-note,fenbi-study-panel{display:block;flex-basis:100%;width:100%;text-align:left}
-@media print{fenbi-study-lite,fenbi-study-action,fenbi-study-panel,fenbi-study-note{display:none!important}}
+@media print{fenbi-study-lite,fenbi-study-action,fenbi-study-panel,fenbi-study-note,fenbi-study-float{display:none!important}}
 [data-fs-lite-original-source]{display:none!important}
 fenbi-study-source{display:block;flex-basis:100%;width:100%;margin:4px 0 7px}
 fenbi-study-action{vertical-align:middle;flex:0 0 auto;margin-inline-start:8px}

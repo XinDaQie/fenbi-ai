@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "粉笔精读 Lite",
-  "version": "1.47.10",
+  "version": "1.47.24",
   "description": "原题内分析和追问、分组题号、按题型批量分析、复盘和本地笔记。",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAkBYkFSV0ciqSKKBNveLI17mBtR8WktOipWVIsDAupPGYuLuQqanPqTr/Ym97BtGieGy2Upjz11mT57p8iiL2S0DqRT9XU9SK/pmu9DbqB1FmyYoxtKu/HRQ539MSA/rDHRB5OH7G2hmBeB4mOTkkEXqUyhTHQ8EywwtlvtCZDgfoYyGaiyp6NTCY34IHwmggWxWRc6+KITbd9gKPQgLzM63UlPABf27gTQBs9QqXlguiVwdMNklFVojiXate0DO+4bZoLSBb+lryHmMs5VjRZvhriTCiW1qjLDYhxaaEwHOfGHCiq1bCzafpM8w+imNrZMkX9Po10LRk4vgN21qnJwIDAQAB",
   "permissions": [
@@ -38,6 +38,7 @@
       ],
       "js": [
         "timing.js",
+        "cache.js",
         "toolbox.js",
         "annotations.js",
         "tools/geometry.js",

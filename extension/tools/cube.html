@@ -5,17 +5,57 @@
 header,button,.tools,.row{display:flex;align-items:center;gap:6px}header{min-height:56px;padding:10px 18px;background:white;border-bottom:1px solid #dde6ee;flex-wrap:wrap}strong{font-size:16px;margin-right:18px}svg{width:21px;height:21px;stroke:#167a87;fill:none;stroke-width:1.7;stroke-linejoin:round}button{font:inherit;border:0;color:inherit;cursor:pointer;background:transparent;border-radius:7px;padding:8px 11px;justify-content:center;white-space:nowrap;transition:background .15s,transform .15s}button:enabled:hover{background:#eaf0f6}button:active{transform:scale(.95)}button:disabled{opacity:.35;cursor:default}.tools{background:#f0f4f7;padding:3px;border-radius:10px}.tools button[aria-pressed=true]{background:white;box-shadow:0 1px 4px #153f5120;color:#116b78}.space{flex:1}
 main{flex:1;position:relative;background:radial-gradient(ellipse,#fff,#eef3f9);min-height:200px}body{height:100dvh;display:flex;flex-direction:column}
 #stage{overflow:clip;position:absolute;inset:0;display:grid;place-items:center;touch-action:none;cursor:grab;user-select:none}#stage:active{cursor:grabbing}
-#cube{--side:min(48vw,calc((100dvh - 125px)*.51));position:relative;width:var(--side);height:var(--side);transform-style:preserve-3d;pointer-events:none}
+#cube{position:relative;width:var(--side);height:var(--side);transform-style:preserve-3d;pointer-events:none}
 /* The grid shares the cube transform but never receives drawing gestures. */
 #ground{position:absolute;inset:-125%;pointer-events:none;backface-visibility:hidden;transform:rotateX(90deg) translateZ(calc(var(--side) * -.52));opacity:var(--ground-alpha,1);background:linear-gradient(#8ba7c366 1px,transparent 1px),linear-gradient(90deg,#8ba7c366 1px,transparent 1px);background-size:calc(var(--side) / 4) calc(var(--side) / 4);mask-image:radial-gradient(closest-side,#000 30%,transparent 100%)}
 #ground::after{content:'';position:absolute;inset:0;margin:auto;width:var(--side);height:var(--side);background:#43699520;box-shadow:0 0 calc(var(--side) * .07) #43699530}
 @media(prefers-reduced-motion:no-preference){#cube.ease #ground{transition:opacity .32s ease-out}}
-.face{position:absolute;inset:0;backface-visibility:hidden;width:100%;height:100%;background:var(--paper);border:1px solid #526779;transform:var(--turn) translateZ(calc(var(--side) / 2));pointer-events:auto;cursor:crosshair;touch-action:none}
+.face{position:absolute;inset:0;backface-visibility:hidden;width:100%;height:100%;background:var(--paper);border:1px solid #526779;pointer-events:auto;cursor:crosshair;touch-action:none}
 .face.active{border-color:#167e8a;box-shadow:inset 0 0 0 1px #167e8a}.face:hover{background:white}#cube.ease{transition:transform .32s ease-out}
 #reset{position:absolute;top:14px;right:14px;border:1px solid #dae4ee;background:#fff}#tip{position:absolute;bottom:18px;width:100%;text-align:center;pointer-events:none}#selected{color:#146f7a;margin-right:10px}
 @media(max-width:540px){header{padding:6px 9px;gap:3px}button{padding:7px}strong{margin-right:5px;font-size:14px}#cube{--side:min(52vw,42vh)}#tip{bottom:9px}#selected{display:block}}
 @media(prefers-reduced-motion:reduce){#cube.ease,button{transition:none}}
+[hidden]{display:none!important}
+.workspace,.viewer{display:flex;flex:1;min-height:0;min-width:0}.viewer{flex-direction:column}
+#netMode{background:#e4f3f2;color:#116b74;margin-right:6px;font-weight:600}#netMode[aria-expanded=true],#fold{background:#10777a;color:white}
+#netMode:hover,#fold:hover:enabled{filter:brightness(.94)}
+aside{width:228px;padding:16px;background:#fff;border-right:1px solid #dde6ee;overflow:auto}
+h2{font-size:14px;margin:0 0 10px}h2 small{float:right;color:#718391;font-weight:400}
+#templates{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#templates button{padding:4px 0;height:44px;background:#f6f9fb;border:1px solid #dfe8ee;color:#557785;font-size:12px}
+#templates button:is([aria-pressed=true],:hover){border-color:#188487;background:#ebf9f6;color:#087678}
+#templates svg{width:46px;height:33px;fill:currentColor;stroke:none}
+.editor{margin-top:18px}#cells{display:grid;grid-template-columns:repeat(6,1fr);gap:2px;aspect-ratio:1}
+#cells button{min-width:0;padding:0;border-radius:3px;background:#edf2f6;border:1px solid #dce6ed}
+#cells button[aria-pressed=true]{background:#248d90;border-color:#137378}
+#cells button:hover{box-shadow:inset 0 0 0 2px #63bcb4}
+.editTools{display:flex;justify-content:space-between;margin:6px 0}
+.editTools button{font-size:12px;padding:5px 8px;color:#246d74}
+aside p{margin:6px 0 0;font-size:12px;line-height:1.65;color:#687e8b}
+footer{display:flex;align-items:center;gap:14px;background:white;border-top:1px solid #dde6ee;padding:12px 18px}
+#fold{min-width:106px;font-weight:600;padding:10px}#angle{min-width:40px;flex:1;accent-color:#10777a}
+#degrees{font-variant-numeric:tabular-nums;min-width:31px;text-align:right;color:#116b74}
+#invalid{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:#914524;font-size:14px;line-height:1.8;padding:20px;white-space:pre-line}
+#tip{padding:0 6px;color:#607887}#cube.moving .face{pointer-events:none}#cube.partial .face{backface-visibility:visible}
+@media(max-width:660px){
+ .workspace{flex-direction:column;overflow:auto}aside{width:auto;display:grid;grid-template-columns:1.2fr 1fr;gap:12px;padding:10px;border:0;border-bottom:1px solid #dde6ee;flex:none}
+ .editor{margin:0}#cells{max-width:142px;margin:auto}.editTools{max-width:170px;margin:3px auto 0}.editTools button{padding:4px 2px}
+ #templates{gap:4px}#templates button{height:37px}#templates svg{width:36px;height:27px}aside p{display:none}h2{font-size:13px;margin-bottom:6px}.viewer{min-height:285px}footer{padding:9px;gap:8px}
+ }
+#cube .face{cursor:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2228%22%20height%3D%2228%22%20viewBox%3D%220%200%2028%2028%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M3%2024l2-8L19%202l6%206-14%2014z%22%20stroke%3D%22white%22%20stroke-width%3D%224%22%20fill%3D%22white%22%2F%3E%3Cpath%20d%3D%22M3%2024l2-8L19%202l6%206-14%2014z%22%20fill%3D%22%23ffdf96%22%20stroke%3D%22%23153748%22%20stroke-width%3D%221.6%22%2F%3E%3Cpath%20d%3D%22M5%2016L19%202l6%206-14%2014z%22%20fill%3D%22%2315918c%22%20stroke%3D%22%23153748%22%20stroke-width%3D%221.5%22%2F%3E%3Cpath%20d%3D%22M16%205l6%206M8%2016l9-9%22%20stroke%3D%22white%22%20stroke-width%3D%221.5%22%2F%3E%3Cpath%20d%3D%22M3%2024l1-4%203%203z%22%20fill%3D%22%23153748%22%2F%3E%3C%2Fsvg%3E") 3 24,crosshair}
+#cube.erasing .face{cursor:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2228%22%20height%3D%2228%22%20viewBox%3D%220%200%2028%2028%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M3%2017L16%204l9%209-11%2011h-4z%22%20stroke%3D%22white%22%20stroke-width%3D%224%22%20fill%3D%22white%22%2F%3E%3Cpath%20d%3D%22M3%2017L16%204l9%209-11%2011h-4z%22%20fill%3D%22%23fff%22%20stroke%3D%22%2319394d%22%20stroke-width%3D%221.6%22%2F%3E%3Cpath%20d%3D%22M9%2011l7-7%209%209-7%207z%22%20fill%3D%22%23f39a9b%22%20stroke%3D%22%2319394d%22%20stroke-width%3D%221.6%22%2F%3E%3Cpath%20d%3D%22M10%2024h14%22%20stroke%3D%22%2319394d%22%20stroke-width%3D%221.6%22%2F%3E%3C%2Fsvg%3E") 11 21,crosshair}
 </style></head><body>
-<header><svg viewBox="0 0 24 24"><path d="M8 2h6v6h6v6h-6v6H8v-6H2V8h6zM8 8h6v6H8z"/></svg><strong>六面体</strong><div class="tools"><button id="pen" aria-pressed="true">画笔</button><button id="erase" aria-pressed="false">橡皮</button></div><span class="space"></span><button id="undo" disabled>↶ 撤销</button><button id="clear">清空当前面</button></header>
+<header><svg viewBox="0 0 24 24"><path d="M8 2h6v6h6v6h-6v6H8v-6H2V8h6zM8 8h6v6H8z"/></svg><strong>六面体</strong><button id="netMode" aria-controls="editor" aria-expanded="false">展开图</button><div class="tools"><button id="pen" aria-pressed="true">画笔</button><button id="erase" aria-pressed="false">橡皮</button></div><span class="space"></span><button id="undo" disabled>↶ 撤销</button><button id="clear">清空当前面</button></header>
+<div class="workspace">
+<aside id="editor" hidden>
+ <div><h2>展开图模板<small>11 种</small></h2><div id="templates"></div></div>
+ <div class="editor"><h2>自定义展开图<small id="count"></small></h2>
+ <div id="cells" role="group" aria-label="点选六个方格组成展开图"></div>
+ <div class="editTools"><button id="rotate">旋转</button><button id="mirror">镜像</button><button id="empty">清空格子</button></div>
+ <p>点击格子添加或移除面。选满六格后自动检查，图案可在右侧直接绘制。</p></div>
+</aside>
+<div class="viewer">
 <main><div id="stage"><div id="cube"><div id="ground" aria-hidden="true"></div></div></div><button id="reset">复位视图</button><small id="tip"><span id="selected"></span>在面上绘制 · 拖动空白处旋转</small></main>
-<script src="cube.js"></script></body></html>
+<footer id="foldBar" hidden><button id="fold">折成正方体</button><input type="range" id="angle" aria-label="折叠角度" min="0" max="90" value="0"><output id="degrees" for="angle">0°</output></footer>
+</div></div>
+<script src="geometry.js"></script><script src="cube.js"></script></body></html>

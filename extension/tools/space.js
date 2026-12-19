@@ -1,11 +1,84 @@
 'use strict';
-function mountStudyMotion(parent,data,onEdit,allowRepair=false){
+// Each choice selects local data. Only the visible scene owns a canvas.
+function mountStudyCases(parent,data,onEdit,allowRepair){
+ let {items,shared}=data;
+ const validScene=s=>s&&typeof s.kind==='string'&&s.kind!=='cases';
+ if(allowRepair&&Array.isArray(items)){
+  if(!validScene(shared))shared=null;
+  const used=new Set();
+  items=items.slice(0,6).flatMap((item,i)=>{
+   const note=typeof item?.note==='string'?item.note.slice(0,180):'';
+   const scene=validScene(item?.scene)?item.scene:null;
+   if(!scene&&!shared&&!note.trim())return [];
+   let label=typeof item?.label==='string'?item.label.trim().slice(0,12):'';
+   if(!label||used.has(label))label='情况 '+(i+1);
+   while(used.has(label))label+='·';
+   used.add(label);
+   const at=Number.isFinite(item?.at)&&item.at>=0&&item.at<=1?item.at:undefined;
+   const view=Array.isArray(item?.view)&&item.view.length===2&&item.view.every(v=>Number.isFinite(v)&&Math.abs(v)<=360)?item.view:undefined;
+   return [{...item,scene,note,label,at,view}];
+  });
+  if(!items.length&&shared)return mountStudyMotion(parent,shared,null,true,shared.still===true);
+  data={...data,shared,items};
+ }
+ const validItem=item=>typeof item?.label==='string'&&item.label.trim()&&item.label.length<=12&&
+  (item.note==null||typeof item.note==='string'&&item.note.length<=180)&&
+  (item.scene!=null?validScene(item.scene):shared!=null||item.note?.trim())&&
+  (item.at==null||Number.isFinite(item.at)&&item.at>=0&&item.at<=1)&&
+  (item.view==null||Array.isArray(item.view)&&item.view.length===2&&item.view.every(v=>Number.isFinite(v)&&Math.abs(v)<=360));
+ if(!Array.isArray(items)||items.length<(allowRepair?1:2)||items.length>6||!items.every(validItem)||
+    new Set(items.map(i=>i.label.trim())).size!==items.length||shared!=null&&!validScene(shared))throw Error('对比数据无效。');
+ const host=document.createElement('fenbi-study-cases'),root=host.attachShadow({mode:'closed'});
+ root.innerHTML=`<style>
+ :host{all:initial;display:block;margin:12px 0 0;font:14px/1.65 'Microsoft YaHei',sans-serif;color:#234348}
+ .choices{display:flex;flex-wrap:wrap;gap:6px}button{font:inherit;font-size:13px;border:1px solid #bedad7;border-radius:7px;background:#fff;color:#11665b;padding:4px 12px;cursor:pointer}
+ button:hover{border-color:#168978}button[aria-pressed=true]{background:#117568;border-color:#117568;color:#fff}
+ .note,.error{margin-top:8px;overflow-wrap:anywhere;white-space:pre-wrap}.error{color:#9e4416}.note:empty,.error:empty{display:none}
+ </style><div class="choices" role="group" aria-label="切换演示情况"></div><div class="note" aria-live="polite"></div><div class="error" role="alert"></div><div class="stage"></div>`;
+ const $=q=>root.querySelector(q),buttons=[];
+ let child,currentScene,currentStill,active=-1,visible=false;
+ function select(index){
+  const item=items[index],scene=item.scene??data.shared,still=item.still===true||scene?.still===true;
+  const edit=next=>{
+   if(item.scene)item.scene=next;else data.shared=next;
+   onEdit?.(data);
+  };
+  if(scene!==currentScene||still!==currentStill){
+   let next=null;
+   if(scene)try{next=mountStudyMotion($('.stage'),scene,edit,allowRepair,still)}
+   catch(error){if(!allowRepair||!item.note)throw error}
+   child?.dispose();child=next;currentScene=scene;currentStill=still;
+  }
+  active=index;
+  for(const [i,b] of buttons.entries())b.setAttribute('aria-pressed',String(index===i));
+  $('.note').textContent=item.note||'';$('.error').textContent='';
+  child?.position(item.at,item.view);child?.show(visible);
+ }
+ for(const [index,item] of items.entries()){
+  const b=document.createElement('button');b.type='button';b.textContent=item.label;
+  b.onclick=()=>{try{select(index)}catch{$('.error').textContent='这一项没有可绘制的图形，已保留当前演示。'}};
+  $('.choices').append(b);buttons.push(b);
+ }
+ for(let i=0;i<items.length;i++){
+  try{select(i);break}catch(error){if(!allowRepair||i===items.length-1)throw error}
+ }
+ parent.append(host);
+ return {host,get active(){return items[active].label},show(on){visible=on;child?.show(on)},dispose(){child?.dispose();host.remove()}};
+}
+function mountStudyMotion(parent,data,onEdit,allowRepair=false,modelOnly=false){
+ if(!modelOnly&&data?.kind==='cases')return mountStudyCases(parent,data,onEdit,allowRepair);
  const {solve,turn,sequence,groups,axes,add,mul,sub,dot,cross,mean,key}=studyGeometry;
  let solid,repair='';
- try{solid=solve(data)}catch(error){
+ try{solid=solve(data,modelOnly)}catch(error){
   const grid=rows=>Array.isArray(rows)&&rows.length>0&&rows.length<=4&&rows.every(r=>typeof r==='string'&&/^[WG.]{1,3}$/.test(r)&&r.length===rows[0].length);
-  if(!allowRepair||data?.kind!=='views'||!grid(data.front)||!grid(data.left)||data.front.length!==data.left.length)throw error;
-  repair=error.message;solid=data;
+  if(!allowRepair)throw error;
+  if(data?.kind==='views'&&grid(data.front)&&grid(data.left)&&data.front.length===data.left.length){
+   repair=error.message;solid=data;
+  }else{
+   solid=studyGeometry.preview(data);
+   if(!solid)throw error;
+   if(solid.still)modelOnly=true;
+  }
  }
  const flat=solid.kind==='planar';
  const host=document.createElement('fenbi-study-solid'),root=host.attachShadow({mode:'closed'});
@@ -14,8 +87,8 @@ function mountStudyMotion(parent,data,onEdit,allowRepair=false){
  :host{all:initial;display:block;margin-top:12px;color:#214451;font:13px/1.5 'Segoe UI','Microsoft YaHei',sans-serif;border:1px solid #d4e4e7;background:white;border-radius:10px;overflow:hidden}
  *{box-sizing:border-box}[hidden]{display:none!important}.row,.controls,#ladder,#steps{display:flex;align-items:center;flex-wrap:wrap;gap:6px}.row,.controls,#ladder{padding:9px 12px}#ladder{padding-top:0}#name{margin-right:auto;font-weight:600}
  button,select{border:1px solid #d9e5e8;border-radius:6px;background:white;padding:4px 9px;font:inherit;color:inherit;cursor:pointer}button:hover{background:#eff8f6}.active,#play,button[aria-pressed=true]{background:#117568;color:white}input{flex:1;min-width:60px;accent-color:#117568}output{min-width:38px}
- .scene{position:relative;background:radial-gradient(ellipse,#fff,#eff6f8)}canvas{display:block;width:100%;height:clamp(270px,39vh,390px);cursor:grab;touch-action:none}canvas:active{cursor:grabbing}.hint{position:absolute;bottom:7px;text-align:center;width:100%;pointer-events:none;color:#597686;font-size:11px}#result{font-size:12px;color:#486674;padding:0 12px 10px}
- .controls select{max-width:130px}#result:empty{display:none}.scene.flat canvas{height:clamp(210px,30vh,305px);cursor:default}.flat .hint{display:none}
+ .scene{position:relative;background:radial-gradient(ellipse,#fff,#eff6f8)}canvas{display:block;width:100%;height:var(--fs-scene-height,clamp(270px,39vh,390px));cursor:grab;touch-action:none}canvas:active{cursor:grabbing}.hint{position:absolute;bottom:7px;text-align:center;width:100%;pointer-events:none;color:#597686;font-size:11px}#result{font-size:12px;color:#486674;padding:0 12px 10px}
+ .controls select{max-width:130px}#result:empty{display:none}.scene.flat canvas{height:var(--fs-scene-height,clamp(210px,30vh,305px));cursor:default}.flat .hint{display:none}
  #edit{padding:0 12px 10px}summary{cursor:pointer;color:#026c65}#maps{display:flex;gap:18px;flex-wrap:wrap;padding:7px 0}.map{display:grid;gap:2px;margin-top:4px}.map button{width:22px;height:22px;padding:0;border:1px solid #6c8194;border-radius:3px}.map .G{background:#737d88}.map .blank{border:1px dashed #c6d0d9;background:#f3f7f8}#editError{color:#aa491e;margin-left:8px}
  </style><div class="row"><span id="name"></span><button id="front">主视</button><button id="left">左视</button><button id="top">俯视</button><button id="xray" aria-pressed="false">透视</button><button id="reset">复位</button></div>
  <div class="scene"><canvas></canvas><div class="hint"></div></div><div class="controls"><button id="play">播放</button><label for="progress"></label><input id="progress" type="range" min="0" max="1000" value="0"><output></output><select aria-label="切换布局"></select><select id="speed" aria-label="播放速度"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select><button id="reverse" aria-pressed="false">倒放</button></div><div id="ladder" hidden><div id="steps"></div><button id="group">连通组着色</button></div><div id="result"></div><details id="edit" hidden><summary>核对灰白格</summary><div id="maps"></div><small>点击切换白、灰、空格</small> <button id="apply">重新计算</button><span id="editError"></span></details><slot></slot>`;
@@ -125,7 +198,9 @@ function draw(){
   ctx.restore();return;
  }
  if(model.kind==='cut'){
-  const {edges,polygons,points}=model;fit(t===1?polygons.flat():edges.flat());ground(edges.flat());ctx.globalAlpha=1-t;for(const edge of edges)path(edge,null,'#7895a7',1.45);ctx.globalAlpha=1;for(const poly of polygons)path(poly,'#24a78e92','#0f7266',2);points.forEach((p,i)=>label(p,'PQR'[i]));return
+  const {edges,polygons,points}=model;
+  fit(!polygons.length?[...edges.flat(),...points]:t===1||!edges.length?polygons.flat():edges.flat());
+  ground(edges.flat());ctx.globalAlpha=polygons.length?1-t:1;for(const edge of edges)path(edge,null,'#7895a7',1.45);ctx.globalAlpha=1;for(const poly of polygons)path(poly,'#24a78e92','#0f7266',2);points.forEach((p,i)=>label(p,'PQR'[i]));return
  }
  if(model.kind==='net'){
   const faces=model.fold(t).map(({p,u,v,lines,dots,fills,index})=>{const point=(x,y)=>add(p,add(mul(u,x),mul(v,y))),corners=[[0,0],[1,0],[1,1],[0,1]].map(q=>point(...q));return {point,corners,lines,dots,fills,index,z:dot(mean(corners),eye),normal:-dot(cross(u,v),eye)}});
@@ -154,9 +229,9 @@ function draw(){
  for(const {corners,i,k,a,id} of faces.sort((a,b)=>dot(sub(a.p,b.p),eye))){const base=groupColor&&model.kind==='views'?['#69c5ac','#efab56','#96a6e3','#d88493','#7db7cf','#c6a0ce'][component.ids.get(id)%6]:pieces&&!model.colored?i?'#f7b669':'#5fc7ba':k?'#737d88':'#fff';path(corners,base);if(a!==2&&Math.abs(eye[a])<.9999){ctx.fillStyle=a?'#17375209':'#12315b18';ctx.fill()}}
  ctx.globalAlpha=1;
 }
-const camera=Array.isArray(data.camera)&&data.camera.length>=2&&data.camera.length<=12&&data.camera.every(r=>Array.isArray(r)&&r.length===2&&r.every(v=>Number.isFinite(v)&&Math.abs(v)<=1440))?data.camera:null;
-const phases=!flat&&Array.isArray(data.phases)&&data.phases.length>=2&&data.phases.length<=12&&data.phases.every(v=>Number.isFinite(v)&&v>=0&&v<=1)?data.phases.map(v=>[v]):null;
-const captions=flat?solid.captions:Array.isArray(data.captions)?data.captions.slice(0,11).map(v=>typeof v==='string'?v.slice(0,90):''):[];
+const camera=!modelOnly&&Array.isArray(data.camera)&&data.camera.length>=2&&data.camera.length<=12&&data.camera.every(r=>Array.isArray(r)&&r.length===2&&r.every(v=>Number.isFinite(v)&&Math.abs(v)<=1440))?data.camera:null;
+const phases=!modelOnly&&!flat&&Array.isArray(data.phases)&&data.phases.length>=2&&data.phases.length<=12&&data.phases.every(v=>Number.isFinite(v)&&v>=0&&v<=1)?data.phases.map(v=>[v]):null;
+const captions=modelOnly?[]:flat?solid.captions:Array.isArray(data.captions)?data.captions.slice(0,11).map(v=>typeof v==='string'?v.slice(0,90):''):[];
 let playhead=0;
 function pose(){manual=null;if(camera){[yaw,pitch]=interpolate(camera,playhead).map(x=>x*Math.PI/180);return}yaw=.61+(model.kind==='wire'?2*Math.PI*t:model.kind==='blocks'&&!model.pieces||model.kind==='views'?t*Math.PI/2:0);pitch=.48;if(model.kind==='drawing'&&!model.segments)yaw+=2*Math.PI*t;if(model.kind==='net'){yaw=.65*t;pitch=.42*t}if(model.kind==='cut'){let n=model.n;if(n[2]<0)n=mul(n,-1);yaw=.72*(1-t)+Math.atan2(n[0],-n[1])*t;pitch=.56*(1-t)+Math.asin(Math.min(1,n[2]))*t}}
 function stop(){cancelAnimationFrame(frame);frame=0;$('#play').textContent=(direction===1?playhead>=1:playhead<=0)?'重播':'播放'}
@@ -179,13 +254,20 @@ function steps(){
 }
 $('#group').onclick=()=>{groupColor=!groupColor;$('#group').setAttribute('aria-pressed',groupColor);draw()};
 function show(next){
- $('.scene').hidden=$('.controls').hidden=false;model=next;stop();layout=0;zoom=1;
+ $('.scene').hidden=false;$('.controls').hidden=modelOnly;model=next;stop();layout=0;zoom=1;
+ if(modelOnly){
+  if(flat)model.title='平面模型';
+  if(model.kind==='drawing')model.title='立体模型';
+  if(model.kind==='net'&&!model.still){model.title='六面体模型';model.note='旋转查看各面的图案和相邻关系。'}
+  if(model.pieces)model.note='两件经旋转和平移可拼合为目标。';
+ }
  $('#name').textContent=model.title;$('#result').textContent=model.note;
  const s=$('select');s.replaceChildren();s.hidden=!(model.solutions?.length>1);if(!s.hidden)model.solutions.forEach((_,i)=>s.add(new Option(`方案 ${i+1} / ${model.solutions.length}`,i)));
  for(const el of all('#front,#left,#top,#reset'))el.hidden=flat;
  $('.scene').classList.toggle('flat',flat);
  $('.hint').textContent='拖动旋转 · Shift + 滚轮缩放 · 双击复位';
- $('label').textContent=flat||phases||model.kind==='drawing'?'进度':model.kind==='wire'?'视角':model.kind==='net'?'折叠':model.kind==='cut'?'截面':model.pieces?'拆分':'分层';t=0;pose();steps();progress(0);stop();
+ $('label').textContent=flat||phases||model.kind==='drawing'?'进度':model.kind==='wire'?'视角':model.kind==='net'?'折叠':model.kind==='cut'?'截面':model.pieces?'拆分':'分层';
+ t=0;pose();steps();progress(modelOnly&&['net','cut'].includes(model.kind)?1:0);stop();
 }
 $('select').onchange=e=>{if(!model)return;layout=+e.target.value;steps();draw()};
 let direction=1;
@@ -250,5 +332,12 @@ if(!flat){
   if(on)observer.observe(canvas);
   else{stop();leave();drag=null;cancelAnimationFrame(dragFrame);dragFrame=0;observer.disconnect();canvas.width=canvas.height=1}
  }
- return {host,show:toggle,dispose(){toggle(false);leave();host.remove()}};
+ function position(at,view){
+  if(!model)return;
+  zoom=1;stop();
+  if(!modelOnly)progress(at??0);else pose();
+  if(!flat&&view){[yaw,pitch]=view.map(v=>v*Math.PI/180);manual=null;draw()}
+  else if(modelOnly)draw();
+ }
+ return {host,position,show:toggle,dispose(){toggle(false);leave();host.remove()}};
 }

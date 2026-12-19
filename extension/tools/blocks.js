@@ -51,15 +51,6 @@ for(const b of document.querySelectorAll('nav button')){
  b.innerHTML=`<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${icons[b.id]}"/></svg><span>${title}</span>`;
  if(b.dataset.mode)b.onclick=()=>{mode=b.dataset.mode;ui()};
 }
-for(const [id,step] of [['#lower',-1],['#higher',1]])$(id).onclick=()=>{
- if(mode==='float'){levels[planeAxis()]+=step;draw();return}
- const p=cur(),index=selectedCell,a=p?.cells[index];
- if(!shape||mode!=='move'||!a||drag)return;
- const target=sum(a,[0,0,step]);
- if(p.cells.some(c=>key(c)===key(target)))return msg('这一格已有方块');
- const start=p.cells.slice();save();p.cells[index]=target;
- animate({p,start,index});ui();
-};
 let mono=false,seeThrough=false;
 $('#projection').onclick=()=>{
  seeThrough=!seeThrough;$('#projection').setAttribute('aria-pressed',seeThrough);draw();
@@ -95,20 +86,71 @@ function change(cells,turn){
 }
 // Keep the part centered as far as the integer grid permits.
 const turns=[];
-function rotatePart(i){
- if(motion?.turn&&cur()===motion.p){turns.push(i);return}
- if(motion&&motion.p!==cur())turns.length=0;
- const p=cur();if(!p)return;
+let turnPreview=null;
+function rotation(p,i){
  const u=(i+1)%3,v=(i+2)%3;
  const pivot=dirs.map((_,j)=>{const a=p.cells.map(c=>c[j]);return (Math.min(...a)+Math.max(...a))/2});
  const mixed=!Number.isInteger(pivot[u]+pivot[v]);
  const offsetU=mixed?Math.min(...p.cells.map(c=>c[u]))+Math.max(...p.cells.map(c=>c[v])):pivot[u]+pivot[v];
  const offsetV=mixed?Math.min(...p.cells.map(c=>c[v]))-Math.min(...p.cells.map(c=>c[u])):pivot[v]-pivot[u];
  const cells=p.cells.map(c=>{const d=c.slice();d[u]=offsetU-c[v];d[v]=offsetV+c[u];return d});
- change(cells,{u,v});
+ // With unequal side parities the grid-aligned pivot is half a cell off center.
+ pivot[u]=(offsetU-offsetV)/2;pivot[v]=(offsetU+offsetV)/2;
+ return {cells,turn:{u,v,pivot,i}};
 }
-for(const b of document.querySelectorAll('[data-axis]'))b.onclick=()=>rotatePart(Number(b.dataset.axis));
-for(const [id,k] of [['#up',1],['#down',-1]])$(id).onclick=()=>{if(cur())change(cur().cells.map(c=>sum(c,[0,0,k]))) };
+function rotatePart(i){
+ if(motion?.turn&&cur()===motion.p){turns.push(i);return}
+ if(motion&&motion.p!==cur())turns.length=0;
+ const p=cur();if(!p)return;
+ const {cells,turn}=rotation(p,i);change(cells,turn);
+}
+function hideTurnPreview(){
+ if(!turnPreview)return;
+ turnPreview=null;repaint();
+}
+function bindPreview(button,plan,apply){
+ function preview(){
+  const p=cur();if(!p||mode!=='move'||drag||turnPreview?.button===button)return;
+  const next=plan(p);if(!next)return;
+  turnPreview={...next,button,p,start:p.cells,time:performance.now()};repaint();
+ }
+ button.onpointerenter=button.onpointerdown=preview;
+ button.onfocus=()=>{if(button.matches(':focus-visible'))preview()};
+ button.onpointerleave=button.onpointercancel=button.onblur=()=>{if(turnPreview?.button===button)hideTurnPreview()};
+ button.onclick=()=>{hideTurnPreview();apply()};
+}
+for(const b of document.querySelectorAll('[data-axis]')){
+ const i=Number(b.dataset.axis);
+ bindPreview(b,p=>{
+  if(shape)return;
+  const plan=rotation(p,i);return {...plan,blocked:!allowed(plan.cells)};
+ },()=>rotatePart(i));
+}
+// Preview and commit use the very same grid translation and collision test.
+function liftPlan(p,step){
+ const index=shape?selectedCell:null;
+ if(shape&&!p.cells[index])return;
+ const cells=p.cells.map((a,j)=>index==null||j===index?sum(a,[0,0,step]):a);
+ const blocked=!allowed(cells)||shape&&p.cells.some((c,j)=>j!==index&&key(c)===key(cells[index]));
+ return {step,index,cells,blocked};
+}
+for(const [id,step] of shape?[['#lower',-1],['#higher',1]]:[['#up',1],['#down',-1]]){
+ bindPreview($(id),p=>liftPlan(p,step),()=>{
+  const p=cur();if(!p||mode!=='move'||drag)return;
+  const plan=liftPlan(p,step);if(!plan)return;
+  if(!shape)return change(plan.cells);
+  if(plan.blocked)return msg('这一格已有方块');
+  const start=p.cells;save();p.cells=plan.cells;
+  animate({p,start,index:plan.index});ui();
+ });
+}
+for(const [id,step] of [['#lower',-1],['#higher',1]]){
+ const lift=$(id).onclick;
+ $(id).onclick=()=>{
+  if(mode==='float'){levels[planeAxis()]+=step;draw();return}
+  lift?.();
+ };
+}
 $('#list').onclick=e=>{const b=e.target.closest('button');if(b){sel=+b.dataset.id;mode='move';ui()}};
 $('#add').onclick=()=>{let a=all(),x=a.length?Math.max(...a.map(c=>c[0]))+2:0;save();sel=next++;parts.push({id:sel,cells:[[x,0,0]]});mode='add';fit();ui()};function remove(){parts=parts.filter(q=>q.id!==sel);sel=parts.at(-1)?.id||0;if(!sel)mode=shape?'add':'move'}
 $('#del').onclick=()=>{save();remove();ui()};$('#undo').onclick=()=>{animate(null);[parts,sel,next]=JSON.parse(historyStack.pop());ui()};$('#demo').onclick=()=>reset(true);$('#clearAll').onclick=()=>reset(false);$('#fit').onclick=()=>fit();

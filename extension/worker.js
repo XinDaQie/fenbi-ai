@@ -3,6 +3,57 @@ function solutionSender(url){
  const {origin,pathname}=new URL(url);
  return origin==='https://spa.fenbi.com'&&(pathname.startsWith('/ti/exam/solution/')||/^\/ti\/view\/questions\/solution\/?$/.test(pathname));
 }
+function settingsSender(url){
+ return ['settings.html','settings.html#cache','settings.html#models'].some(path=>chrome.runtime.getURL(path)===url);
+}
+// Only retain navigation fields. In particular, never forward arbitrary query
+// parameters, fragments, credentials or a client-provided destination.
+function cacheAddress(raw,path){
+ const u=new URL(raw),params=new URLSearchParams();
+ if(!solutionSender(raw)||u.username||u.password)return;
+ const route=u.pathname.replace(/\/$/,'');
+ if(route==='/ti/view/questions/solution'){
+  const ids=u.searchParams.get('questionIds')||'';
+  if(path!==u.pathname+'?'+ids||!/^[\w~-]+(?:,[\w~-]+)*$/.test(ids))return;
+  params.set('questionIds',ids);
+ }else if(path!==u.pathname||!/^\/ti\/exam\/solution\/[\w~-]+(?:\/[\w~-]+)*$/.test(route))return;
+ const category=u.searchParams.get('examcatid'),subject=u.searchParams.get('routecs');
+ if(subject&&/^[\w-]{1,60}$/.test(subject))params.set('routecs',subject);
+ if(category&&/^\d{1,16}$/.test(category))params.set('examcatid',category);
+ return u.origin+route+(params.size?'?'+params:'');
+}
+async function cacheMessage(m,s){
+ const {action}=m,request={action};
+ if(action==='cacheInfo'||action==='cacheList')request.offset=String(m.offset||0);
+ else if(action==='cacheDelete')request.id=m.id;
+ else if(action!=='cacheClear'){
+  if(action!=='cacheRemoveAnswer'&&(await chrome.storage.local.get('analysisCache')).analysisCache===false)return {disabled:true};
+  request.url=cacheAddress(s.url,m.path);
+  if(!request.url)return {error:'当前链接无法定位试卷，未使用缓存。'};
+  if(action!=='cacheIndex')Object.assign(request,{number:String(m.number),digest:m.digest});
+  if(action==='cacheWrite'||action==='cacheRemoveAnswer')request.ifVersion=m.ifVersion;
+  if(action==='cacheWrite')Object.assign(request,{title:m.title,record:m.record});
+ }
+ const result=await chrome.runtime.sendNativeMessage('com.fenbi.study.lite',request);
+ // Older helpers answer unknown actions with the model settings screen.
+ if(!result||'profile' in result||'hasKey' in result)return {error:'请先运行 Setup.cmd 更新缓存助手。'};
+ if(result?.ok&&action==='cacheRemoveAnswer'){
+  await chrome.storage.local.set({cacheRemoved:{id:result.id,number:request.number,rev:crypto.randomUUID()}});
+ }else if(result?.ok&&(action==='cacheDelete'||action==='cacheClear')){
+  await chrome.storage.local.set({cacheRemoved:{id:request.id||'',rev:crypto.randomUUID()}});
+ }
+ return result;
+}
+let pendingCache=Promise.resolve();
+chrome.runtime.onMessage.addListener((m,s,reply)=>{
+ if(s.id!==chrome.runtime.id)return;
+ const allowed=settingsSender(s.url)?['cacheInfo','cacheDelete','cacheClear']:
+  solutionSender(s.url)?['cacheList','cacheIndex','cacheRead','cacheWrite','cacheRemoveAnswer']:[];
+ if(!allowed.includes(m?.action))return;
+ // A clear operation must wait for pending writes from all open tabs.
+ pendingCache=pendingCache.then(()=>cacheMessage(m,s)).then(reply,()=>reply({error:'缓存助手未连接，请运行 Setup.cmd 后重试。'})).catch(()=>{});
+ return true;
+});
 async function openLibrary(){
  const url=chrome.runtime.getURL('notes.html');
  const pages=await chrome.runtime.getContexts({contextTypes:['TAB'],documentUrls:[url]});
@@ -21,10 +72,14 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
  const modelOnly=m.action==='batchModel';
  if(modelOnly){
   if(!solutionSender(s.url)||!/^(default|[a-f0-9]{32})$/.test(m.profile))return;
- }else if(s.url!==chrome.runtime.getURL('settings.html')||!['status','save','erase','test'].includes(m.action))return;
+ }else if(!settingsSender(s.url)||!['status','save','erase','test'].includes(m.action))return;
  const message=modelOnly?{action:'status',profile:m.profile}:m;
  const port=chrome.runtime.connectNative('com.fenbi.study.lite');let done=false;
- port.onMessage.addListener(r=>{done=true;reply(modelOnly?{model:r.error?null:r.model||''}:r);port.disconnect()});
+ port.onMessage.addListener(r=>{
+  done=true;
+  reply(modelOnly?{model:r.error?null:r.model||'',ready:!!(!r.error&&r.profile===message.profile&&r.model&&r.hasKey)}:r);
+  port.disconnect();
+ });
  port.onDisconnect.addListener(()=>{const err=chrome.runtime.lastError;if(!done)reply({error:'本机助手未连接。请运行 Setup.cmd，再重试。'})});
  // Older helpers must not interpret a named profile as the default one.
  const named=message.profile&&message.profile!=='default';
@@ -188,6 +243,11 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
   chrome.runtime.sendNativeMessage('com.fenbi.study.lite',m).then(reply,()=>reply({error:'笔记助手未连接，请运行 Setup.cmd。'}));return true;
  }
  if(!solutionSender(s.url))return;
+ if(m?.action==='studyPing'){reply({ok:true});return}
+ if(['openCacheSettings','openModelSettings'].includes(m?.action)){
+  const section={openCacheSettings:'cache',openModelSettings:'models'}[m.action];
+  chrome.tabs.create({url:chrome.runtime.getURL('settings.html#'+section)}).then(()=>reply({ok:true}),()=>reply({ok:false}));return true;
+ }
  const file=toolPages.get(m?.action);
  if(!file)return;
  const url=chrome.runtime.getURL(file);

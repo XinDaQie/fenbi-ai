@@ -26,6 +26,10 @@ nav svg{width:17px;height:17px;stroke:currentColor;stroke-width:1.7;fill:none;st
 #plane:not([hidden]){display:flex;align-items:center;bottom:15px;left:calc(50% + var(--inset)/2);translate:-50% 0}
 #plane button{width:34px;font-size:18px;color:#087852;background:#ecfaf3}#plane.lift button{width:auto;font-size:13px}#plane button:hover{background:#d2f5e5}#level{min-width:76px;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
 #plane:not([hidden])~#hint{display:none}
+#turnHint{position:absolute;bottom:66px;left:calc(50% + var(--inset)/2);translate:-50% 0;color:#006753;background:#f2fffbf5;border:1px solid #9cdbcc;padding:6px 12px;border-radius:9px;font-size:12px;white-space:nowrap;pointer-events:none}
+#turnHint.blocked{color:#a12d3a;background:#fff2f3;border-color:#f4acb2}
+#turn [data-axis]:is(:hover,:focus-visible){background:#e1f5ef;color:#006753}
+@media(max-width:430px){#turnHint{font-size:11px;padding:5px;bottom:58px}}
 </style>
 <header><svg width="24" height="25" viewBox="0 0 34 36"><path fill="#749bff" d="M17 1 33 10 17 19 1 10Z"/><path fill="#3969ed" d="M1 12 16 21V36L1 27Z"/><path fill="#2447ba" d="M18 21 33 12V27L18 36Z"/></svg><strong>立体拼合</strong><button id="goQuiz">模拟题</button><span class="space"></span><button id="undo">↶ 撤销</button><button id="demo">示例</button><button id="clearAll">清空</button></header>
 <main><canvas aria-label="立体拼合画布"></canvas>
@@ -45,7 +49,8 @@ nav svg{width:17px;height:17px;stroke:currentColor;stroke-width:1.7;fill:none;st
 </nav>
 <div id="views" hidden><button data-view="front">正视</button><button data-view="side">左视</button><button data-view="top">俯视</button></div>
 <div id="list" aria-label="选择零件"></div><button id="fit">复位视图</button>
-<div id="turn" hidden><small>旋转零件</small><button data-axis="0" title="绕 X 轴旋转 90°">↻ <b>X</b></button><button data-axis="1" title="绕 Y 轴旋转 90°">↻ <b>Y</b></button><button data-axis="2" title="绕 Z 轴旋转 90°">↻ <b>Z</b></button><span class="sep"></span><button id="up" title="上移一格">↑ 上移</button><button id="down" title="下移一格">↓ 下移</button></div>
+<div id="turnHint" role="status" hidden></div>
+<div id="turn" hidden><small>悬停预览</small><button data-axis="0" aria-label="绕 X 轴旋转 90°">↻ <b>X</b></button><button data-axis="1" aria-label="绕 Y 轴旋转 90°">↻ <b>Y</b></button><button data-axis="2" aria-label="绕 Z 轴旋转 90°">↻ <b>Z</b></button><span class="sep"></span><button id="up" title="上移一格">↑ 上移</button><button id="down" title="下移一格">↓ 下移</button></div>
 <div id="plane" hidden><button id="lower" aria-label="减一格">−</button><output id="level"></output><button id="higher" aria-label="加一格">＋</button></div>
 <small id="hint">拖动空白旋转视角 · 滚轮缩放</small><small id="stats"></small><div id="notice" role="status"></div></main>
 <script src="blocks.js"></script>

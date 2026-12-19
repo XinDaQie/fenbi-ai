@@ -60,8 +60,8 @@ function blocks({target,parts,option}){
  if(parts[0].length+parts[1].length===target.length){const [one,two]=parts.map(placements),sig=a=>a.map(key).sort().join('|'),lookup=new Map(two.map(b=>[sig(b),b]));for(const a of one){const used=new Set(a.map(key)),b=lookup.get(sig(target.filter(c=>!used.has(key(c)))));if(b){model.pieces=[a,b];model.colored=target.some(p=>p[3]===1);model.title=`${/^[A-Z]$/.test(option)?option+' · ':''}拼合验证通过`;model.note=`两件各 ${a.length}、${b.length} 块。仅用旋转和平移即可覆盖目标。滑动查看对齐后的分离位置。`;return model}}}
  model.title='未能拼合';model.note='识别出的两个零件无法无重叠地覆盖目标。仅展示目标，请核对模型的判断。';return model;
 }
-function net({faces}){
- check(list(faces,6,6));
+function net({faces},preview=false){
+ check(list(faces,preview?1:6,6));
  const coord=v=>Number.isFinite(v)&&v>=0&&v<=1;
  faces=faces.map(f=>({lines:[],dots:[],fills:[],...f}));
  check(faces.every(f=>list(f.dots,0,24)&&f.dots.every(p=>list(p,3,3)&&p.every(coord)&&p[2]>0&&p[2]<=Math.min(p[0],p[1],1-p[0],1-p[1])+.000001)&&
@@ -70,21 +70,35 @@ function net({faces}){
  const root=faces[0];function fold(t){const map=new Map([[root,{p:[0,0,0],u:axes[0],v:mul(axes[2],-1)}]]);for(const [f,{p,u,v}] of map)for(const g of faces){const dx=g.x-f.x,dy=g.y-f.y;if(map.has(g)||Math.abs(dx)+Math.abs(dy)!==1)continue;
   const a=Math.PI*t/2,r=turn(u,v,-dx*a),d=turn(v,u,dy*a);map.set(g,{p:add(p,dx===1?u:dx===-1?mul(r,-1):dy===1?v:mul(d,-1)),u:r,v:d})
  }return [...map].map(([f,b])=>({...b,lines:f.lines,dots:f.dots,fills:f.fills,index:faces.indexOf(f)}))}
+ if(preview){
+  if(fold(0).length!==faces.length){
+   const layout=faces.map(({x,y,lines,dots,fills},index)=>({p:[x,0,-y],u:axes[0],v:mul(axes[2],-1),lines,dots,fills,index}));
+   return {kind:'net',fold:()=>layout,still:true,title:'展开图预览',note:'面之间没有完全连接，仅显示展开位置。'};
+  }
+  return {kind:'net',fold,title:'折叠预览',note:'按给出的位置折叠，部分面可能缺失或重叠。'};
+ }
  check(new Set(fold(1).map(({u,v})=>cross(u,v).map(Math.round).join())).size===6,'展开图不能折成六个不同的面，请检查格子位置。');return {kind:'net',fold,title:'六面体折叠',note:'从印有图案的一面观察。拖动滑块折叠，旋转核对公共棱两边的线段。'}
 }
-function cut({solids,points}){
- check(list(points,3,3)&&points.every(point)&&list(solids,1,8)&&solids.every(a=>list(a,4,32)&&a.every(point)));
- const [p,q,r]=points,n=unit(cross(sub(q,p),sub(r,p)));check(point(n),'三个截点不能共线。');const u=unit(sub(r,q)),v=cross(n,u),xy=a=>[dot(a,u),dot(a,v)];
+function cut({solids,points},preview=false){
+ check(list(solids,1,8)&&solids.every(a=>list(a,4,32)&&a.every(point)));
+ if(preview)points=Array.isArray(points)?points.slice(0,3).filter(point):[];
+ check(preview||list(points,3,3)&&points.every(point));
+ const [p,q,r]=points,n=r?unit(cross(sub(q,p),sub(r,p))):null;
+ check(preview||point(n),'三个截点不能共线。');
+ const u=point(n)?unit(sub(r,q)):null,v=u&&cross(n,u),xy=a=>[dot(a,u),dot(a,v)];
  function hull(cells){const ps=[];for(const a of cells)for(const b of cells){let h=dot(sub(a,p),n),j=dot(sub(b,p),n);if(Math.abs(h)<1e-8)ps.push(a);else if(h*j<0)ps.push(add(a,mul(sub(b,a),h/(h-j))))}
   const sorted=[...new Map(ps.map(a=>[xy(a).map(x=>x.toFixed(7)).join(),a])).values()].sort((a,b)=>dot(sub(a,b),u)||dot(sub(a,b),v));
   function half(arr){let h=[];for(const c of arr){while(h.length>1&&dot(cross(sub(h.at(-1),h.at(-2)),sub(c,h.at(-1))),n)<=1e-8)h.pop();h.push(c)}h.pop();return h}return half(sorted).concat(half(sorted.reverse()))}
- const polygons=solids.map(hull).filter(a=>a.length>=3);check(polygons.length,'截平面未穿过识别出的立体。');
+ const polygons=u?solids.map(hull).filter(a=>a.length>=3):[];check(preview||polygons.length,'截平面未穿过识别出的立体。');
  const edges=[];for(const a of solids)for(let i=0;i<a.length;i++)for(let j=i+1;j<a.length;j++){
   const d=sub(a[j],a[i]),normals=[];for(const c of a){const m=unit(cross(d,sub(c,a[i])));if(!point(m))continue;const h=a.map(b=>dot(sub(b,a[i]),m));if(Math.min(...h)>=-1e-6||Math.max(...h)<=1e-6)normals.push(m)}if(normals.some(m=>Math.abs(dot(m,normals[0]))<.99999))edges.push([a[i],a[j]])}
+ if(!polygons.length){
+  check(edges.length);return {kind:'cut',polygons,edges,points,n:u?n:axes[2],title:'截切预览',note:'未找到截面，仅展示立体和可用的截点。'};
+ }
  return {kind:'cut',polygons,edges,points,n,title:'平面截切',note:'青色区域为各凸体与平面的交集。内部接缝只表示分块，尺寸依据图片估计。'}
 }
 // A bounded list of geometric primitives and keyframes, never executable model code.
-function planar({shapes,captions}){
+function planar({shapes,captions},modelOnly=false){
  check(list(shapes,1,64));
  const pair=p=>list(p,2,2)&&p.every(n=>Number.isFinite(n)&&Math.abs(n)<=200);
  const figures=shapes.map(s=>{
@@ -103,7 +117,7 @@ function planar({shapes,captions}){
   return {...s,keys};
  });
  const segments=Math.max(...figures.map(f=>f.keys.length))-1;
- check(segments>0&&figures.some(f=>f.keys.some(row=>row.some((n,i)=>n!==f.keys[0][i]))));
+ if(!modelOnly)check(segments>0&&figures.some(f=>f.keys.some(row=>row.some((n,i)=>n!==f.keys[0][i]))));
  return {kind:'planar',title:'平面推演',figures,segments,note:'',captions:Array.isArray(captions)?captions.slice(0,12).map(t=>typeof t==='string'?t.slice(0,90):''):[]};
 }
 function wire({vertices,edges}){
@@ -144,9 +158,59 @@ function drawing({objects,title}){
  return {kind:'drawing',title:typeof title==='string'&&title.trim()?title.slice(0,28):'空间推演',note:'',shapes,center,radius,segments};
 }
 const adapters=new Map([['drawing',drawing],['wire',wire],['planar',planar],['views',views],['blocks',blocks],['net',net],['cut',cut]]);
-function solve(scene){
+function solve(scene,modelOnly=false){
  const fn=adapters.get(scene?.kind);
- check(fn,'暂不支持该三维模型。');return fn(scene)
+ check(fn,'暂不支持该模型。');return fn(scene,fn===planar&&modelOnly)
 }
-return {solve,turn,sequence,groups,axes,add,mul,sub,dot,cross,mean,key};
+// AI previews may show uncertain geometry. The manual cube tool always uses
+// solve(), and every retained primitive still passes the numeric bounds above.
+function preview(scene){
+ const take=(arr,n)=>Array.isArray(arr)?arr.slice(0,n):[];
+ if(!adapters.has(scene?.kind)){
+  const types=[['shapes','planar'],['objects','drawing'],['vertices','wire'],['target','blocks'],['faces','net'],['solids','cut']];
+  const matches=types.filter(([key])=>Array.isArray(scene?.[key]));
+  if(matches.length!==1)return null;
+  scene={...scene,kind:matches[0][1]};
+  try{return solve(scene)}catch{/* Keep only the usable parts below. */}
+ }
+ function usable(items,validate){
+  const kept=[];
+  for(const item of items){
+   try{validate(item);kept.push(item);continue}catch{}
+   if(!item?.keys)continue;
+   const fixed={...item,keys:undefined};
+   try{validate(fixed);kept.push(fixed)}catch{}
+  }
+  return kept;
+ }
+ if(scene.kind==='net'){
+  const faces=take(scene.faces,6).filter(f=>Number.isInteger(f?.x)&&Number.isInteger(f.y)&&Math.abs(f.x)<10&&Math.abs(f.y)<10);
+  for(const [i,f] of faces.entries()){
+   try{net({faces:[f]},true)}catch{faces[i]={x:f.x,y:f.y}}
+  }
+  return net({faces},true);
+ }
+ if(scene.kind==='cut')return cut(scene,true);
+ let result;
+ if(scene.kind==='planar'){
+  const shapes=usable(take(scene.shapes,64),s=>planar({shapes:[s]},true));
+  result=planar({shapes,captions:scene.captions},true);
+  if(!result.figures.some(f=>f.keys.some(row=>row.some((v,i)=>v!==f.keys[0][i])))){
+   result.still=true;result.note='没有有效的动作帧，显示原始图形。';return result;
+  }
+ }else if(scene.kind==='drawing'){
+  const objects=usable(take(scene.objects,48),o=>drawing({objects:[o]}));
+  let budget=512;
+  result=drawing({objects:objects.filter(o=>{if(o.points.length>budget)return false;budget-=o.points.length;return true})});
+ }else if(scene.kind==='wire'){
+  const vertices=take(scene.vertices,96);
+  const edges=take(scene.edges,200).filter(e=>list(e,2,3)&&e[0]!==e[1]&&e.slice(0,2).every(i=>Number.isInteger(i)&&i>=0&&i<vertices.length));
+  result=wire({vertices,edges});
+ }else if(scene.kind==='blocks'){
+  const target=usable(take(scene.target,42),p=>blocks({target:[p]}));
+  result=blocks({target:[...new Map(target.map(p=>[key(p),p])).values()]});
+ }else return null;
+ result.note='仅展示可以绘制的部分，请结合原图核对。';return result;
+}
+return {solve,preview,turn,sequence,groups,axes,add,mul,sub,dot,cross,mean,key};
 })();

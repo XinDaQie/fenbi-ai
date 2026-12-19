@@ -26,6 +26,48 @@ function setupPaging(){
  window.addEventListener('pageshow',e=>{if(e.persisted)show()});
 }
 setupPaging();
+async function setupCache(){
+ const style=document.createElement('style');style.textContent=studyCache.css;document.head.append(style);
+ const section=$('#cache'),field=$('#cacheEnabled'),out=$('#cacheStatus'),rows=$('#cacheRows');
+ const refresh=$('#refreshCache'),clear=$('#clearCache');
+ let busy=false,total=0;
+ function summary(){
+  $('#cacheValue').textContent=field.checked?'自动保存':'已关闭';
+ }
+ function message(text,error=false){out.textContent=text;out.className=error?'bad':''}
+ async function update(action,item){
+  if(busy)return;
+  if(action&&!confirm(item?'删除「'+(item.title||'无法读取的试卷')+'」的分析、追问和演示缓存？':'清空全部试卷的分析、追问和演示缓存？笔记和接口设置会保留。'))return;
+  busy=clear.disabled=refresh.disabled=true;message('正在读取…');
+  try{
+   if(action)await studyCache.send(action,item?{id:item.id}:{});
+   const data=await studyCache.list(true);total=data.papers.length;
+   $('#cacheCount').textContent='试卷与练习 · '+total+' 套';
+   $('#pluginFolder').textContent=data.folder;$('#cacheFolder').textContent=data.cache;
+   $('#pluginBytes').textContent=studyCache.size(data.installed)+'（扩展和本机助手）';
+   $('#cacheBytes').textContent=studyCache.size(data.bytes);
+   studyCache.rows(rows,data.papers,p=>update('cacheDelete',p));
+   summary();message(action?'已删除，当前页面的分析保留到刷新。':'');
+  }catch(e){message(e.message,true)}
+  finally{busy=refresh.disabled=false;clear.disabled=!total}
+ }
+ refresh.onclick=()=>update();clear.onclick=()=>update('cacheClear');
+ section.ontoggle=()=>{if(section.open)update()};
+ window.addEventListener('focus',()=>{if(section.open)update()});
+ if(location.hash==='#cache'){section.open=true;section.scrollIntoView({block:'start'})}
+ try{field.checked=(await chrome.storage.local.get('analysisCache')).analysisCache!==false;field.disabled=false;summary()}
+ catch{message('读取缓存开关失败，请刷新。',true)}
+ field.onchange=async()=>{
+  field.disabled=true;
+  try{await chrome.storage.local.set({analysisCache:field.checked});summary();message(field.checked?'已开启自动缓存。':'已暂停自动保存和恢复，已有缓存仍可管理。')}
+  catch{field.checked=!field.checked;message('保存开关失败，请重试。',true)}
+  finally{field.disabled=false}
+ };
+ chrome.storage.onChanged.addListener((changes,area)=>{
+  if(area==='local'&&changes.analysisCache){field.checked=changes.analysisCache.newValue!==false;summary()}
+ });
+}
+setupCache();
 async function setupPage(){
  const keys=['hideTimer','sourceAtTop','hideAnswerCard','foldSolution'],out=$('#sourceStatus');
  let prefs;
@@ -61,9 +103,18 @@ async function setupReading(){
 }
 setupReading();
 async function setupModels(){
+ if(location.hash==='#models'){
+  const section=$('#models').closest('details');section.open=true;section.scrollIntoView({block:'start'});
+ }
  const form=$('#modelForm'),out=$('#modelStatus'),list=$('#profiles'),name=$('#profileName'),secret=$('#secret');
  const web=$('#webSearch'),url=$('#endpoint'),format=$('#format'),model=$('#model'),params=$('#params');
- let profiles,selected,busy=false,locked=true,ready=false,dirty=false;
+ let profiles,selected,openedName,busy=false,locked=true,ready=false,dirty=false;
+ const conflict='此接口已在其他页面更名或删除，请复制需要保留的修改后刷新。';
+ const outdated=()=>selected&&profiles.list.find(p=>p.id===selected)?.name!==openedName;
+ async function latestProfiles(){
+  profiles=await studyProfiles.load();
+  if(outdated()){tabs();throw Error(conflict)}
+ }
  function message(text,bad=false){out.className=bad?'bad':'';out.textContent=text}
  const test=$('#testProfile'),result=$('#testStatus');
  function lock(value){
@@ -102,6 +153,7 @@ async function setupModels(){
  function tabs(){
   const open=!form.hidden;list.replaceChildren();
   const entries=selected?[...profiles.list]:[...profiles.list,{id:'',name:'新接口'}];
+  if(selected&&!entries.some(p=>p.id===selected))entries.push({id:selected,name:'已删除的接口'});
   for(const entry of entries){
    const row=document.createElement('div'),tab=document.createElement('button'),label=document.createElement('b');
    const active=entry.id===profiles.active,chosen=entry.id===selected;
@@ -114,8 +166,8 @@ async function setupModels(){
    };
    row.append(tab);list.append(row);if(chosen)row.append(form);
   }
-  $('#activate').hidden=!selected||selected===profiles.active||!locked||dirty;
-  $('#erase').hidden=!selected;$('#removeProfile').hidden=!selected||selected==='default';
+  $('#activate').hidden=!selected||selected===profiles.active||!locked||dirty||outdated();
+  $('#erase').hidden=!selected||outdated();$('#removeProfile').hidden=!selected||selected==='default'||outdated();
  }
  async function run(task){
   if(busy)return;busy=true;$('#addProfile').disabled=true;
@@ -134,7 +186,7 @@ async function setupModels(){
  }
  async function show(id){
   selected=id;ready=false;dirty=false;$('#httpWarning').hidden=true;result.textContent='';form.reset();form.hidden=false;lock(true);form.querySelector('details').open=false;
-  name.value=profiles.list.find(p=>p.id===id)?.name||'';url.value=id==='default'?url.defaultValue:'';
+  openedName=name.value=profiles.list.find(p=>p.id===id)?.name||'';url.value=id==='default'?url.defaultValue:'';
   tabs();message('');$('#requestPreview').textContent='';$('#paramHint').textContent='';
   const r=id?await send('status',id):{};
   web.checked=id?await studyWeb.get(id):false;format.value=r.format||'auto';url.value=r.url||url.value;model.value=r.model||'';
@@ -146,6 +198,7 @@ async function setupModels(){
  $('#addProfile').onclick=async()=>{if(dirty&&!confirm('放弃尚未保存的配置修改？'))return;await run(()=>show(''));name.focus()};
  $('#activate').onclick=()=>run(async()=>{
   const r=await send('status',selected);if(!r.hasKey||!r.model)throw Error('请先保存完整配置。');
+  await latestProfiles();
   profiles.active=selected;await studyProfiles.save(profiles);tabs();message('已切换，后续分析将使用此接口。');
  });
  function modelFields(){
@@ -169,21 +222,36 @@ async function setupModels(){
   finally{clearInterval(timer);test.textContent='测试请求'}
  });
  form.onsubmit=e=>{e.preventDefault();run(async()=>{
+  await latestProfiles();
   const label=name.value.trim(),id=selected||crypto.randomUUID().replaceAll('-','');
   if(!label||profiles.list.some(p=>p.name===label&&p.id!==id))throw Error('请填写不重复的接口名称。');
   const fields=modelFields();result.textContent='';
   const r=await send('save',id,fields);if(!r.hasKey)throw Error('接口未保存密钥。');
-  lock(true);selected=id;dirty=false;const entry=profiles.list.find(p=>p.id===id);if(entry)entry.name=label;else profiles.list.push({id,name:label});
+  await latestProfiles();
+  lock(true);selected=id;openedName=label;dirty=false;
+  const entry=profiles.list.find(p=>p.id===id);if(entry)entry.name=label;else profiles.list.push({id,name:label});
   profiles.active=id;await studyProfiles.save(profiles);await studyWeb.set(id,web.checked);tabs();preview();message('已保存并设为当前接口。');
  })};
  function clear(remove){return run(async()=>{
+  await latestProfiles();
   const label=profiles.list.find(p=>p.id===selected).name;
   if(!confirm(remove?`删除接口「${label}」及本机密钥？`:`清除「${label}」的地址、参数和密钥？接口名称将保留。`))return;
   await send('erase',selected);await studyWeb.set(selected,false);
-  if(remove){profiles.list=profiles.list.filter(p=>p.id!==selected);if(profiles.active===selected)profiles.active='default';await studyProfiles.save(profiles)}
+  if(remove){
+   profiles=await studyProfiles.load();profiles.list=profiles.list.filter(p=>p.id!==selected);
+   if(profiles.active===selected)profiles.active='default';
+   await studyProfiles.save(profiles);
+  }
   await show(remove?profiles.active:selected);message(remove?'已删除接口。':'配置已清除，可以重新填写密钥。');
  })}
  $('#erase').onclick=()=>clear(false);$('#removeProfile').onclick=()=>clear(true);
+ // A quick switch on a solution page must not reset unsaved form fields.
+ chrome.storage.onChanged.addListener((changes,area)=>{
+  if(area!=='local'||!changes.studyProfiles||!profiles)return;
+  const next=studyProfiles.normalize(changes.studyProfiles.newValue);
+  profiles=next;tabs();
+  if(outdated())message(conflict,true);
+ });
  await run(async()=>{profiles=await studyProfiles.load();await show(profiles.active)});
 }
 setupModels();

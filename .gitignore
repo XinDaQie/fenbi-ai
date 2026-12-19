@@ -12,7 +12,7 @@
 # Local pre-migration snapshots
 /notes-backups/
 
-# Never publish local data
+# Local data
 /notes/
 /settings.json*
 *.bin
@@ -20,3 +20,4 @@
 *.log
 *.zip
 *.exe
+/cache/
