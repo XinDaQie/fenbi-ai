@@ -1,8 +1,8 @@
 (()=>{
 // Standalone question links reuse one path for different sets of questions.
-const standalone=()=>/^\/ti\/view\/questions\/solution\/?$/.test(location.pathname);
+const standalone=(page=location)=>/^\/ti\/view\/questions\/solution\/?$/.test(page.pathname);
 const isSolutionPage=()=>location.pathname.startsWith('/ti/exam/solution/')||standalone();
-const solutionKey=()=>standalone()?location.pathname+'?'+(new URLSearchParams(location.search).get('questionIds')||''):location.pathname;
+const solutionKey=(page=location)=>standalone(page)?page.pathname+'?'+(new URLSearchParams(page.search).get('questionIds')||''):page.pathname;
 const mounted=new Map(),stemSel='.question-choice-container > app-format-html';
 const stable=x=>x?.textContent?.trim()||'';
 const txt=x=>x?.innerText?.trim()||'';
@@ -92,7 +92,6 @@ nav[data-small]>.compact:hover{background:#d6ebe6}
 nav[data-small]>.compact::before{transform:translateX(-2px) rotate(-45deg)}
 nav[data-small][data-edge]{width:16px}
 nav[data-small][data-edge]>.compact{height:42px}
-nav[data-small][data-corner]{position:fixed;left:0;top:5px}
 @media (prefers-reduced-motion:no-preference){
  nav{animation:navEnter .14s ease-out}nav[data-small]{animation:tabEnter .14s ease-out}
  @keyframes navEnter{from{opacity:.6;transform:translateX(-5px)}}
@@ -223,15 +222,17 @@ const inlineCSS=`
 .floatAction,.returnDemo{font-size:12px;color:#534995;border:1px solid #c9cbe7;background:#fff;padding:3px 9px;border-radius:7px;white-space:nowrap}
 .returnDemo{margin:0 0 10px}.floatAction:before{content:'↗';margin-right:4px}
 :host(fenbi-study-float){display:block;width:0;height:0}
-.demoWindow{position:fixed;z-index:2147483599;display:flex;flex-direction:column;background:#fff;border:1px solid #accdcb;border-radius:14px;box-shadow:0 12px 44px #123d5033,0 2px 8px #123d5012;width:min(446px,calc(100vw - 20px));height:min(580px,calc(100dvh - 20px));min-width:min(305px,calc(100vw - 20px));min-height:min(245px,calc(100dvh - 20px));max-width:calc(100vw - 20px);max-height:calc(100dvh - 20px);resize:both;overflow:hidden;pointer-events:auto}
+.demoWindow{position:fixed;z-index:2147483599;display:flex;flex-direction:column;background:#fff;border:1px solid #accdcb;border-radius:14px;box-shadow:0 12px 44px #123d5033,0 2px 8px #123d5012;width:min(500px,calc(100vw - 20px));height:min(640px,calc(100dvh - 20px));min-width:min(305px,calc(100vw - 20px));min-height:min(245px,calc(100dvh - 20px));max-width:calc(100vw - 20px);max-height:calc(100dvh - 20px);resize:both;overflow:hidden;pointer-events:auto}
 .demoWindow.desktop{inset:0;width:100%;height:100%;min-width:0;min-height:0;max-width:none;max-height:none;resize:none;border:0;border-radius:0;box-shadow:none}
 .desktop .floatTitle{cursor:default;touch-action:auto;flex-wrap:wrap}
 .desktop .floatTitle strong:before{display:none}
-.floatTitle{display:flex;align-items:center;gap:6px;flex:none;background:#eaf6f4;border-bottom:1px solid #d7eae7;padding:7px 10px;cursor:grab;user-select:none;touch-action:none}
+.floatTitle{display:flex;align-items:center;flex-wrap:wrap;gap:6px;flex:none;background:#eaf6f4;border-bottom:1px solid #d7eae7;padding:7px 10px;cursor:grab;user-select:none;touch-action:none}
 .floatTitle:active{cursor:grabbing}.floatTitle strong{font-size:13px;color:#185d5c;margin-right:auto}.floatTitle strong:before{content:'⠿';margin-right:7px;color:#608883;font-size:16px}
 .floatTitle button{background:white;color:#16645f;font-size:12px;padding:4px 8px;white-space:nowrap;border-radius:7px}
-.floatTitle button:last-child{background:#11756b;color:#fff}
-.floatContent{flex:1;overflow:auto;min-height:0;padding:10px 12px 14px;overscroll-behavior:contain;scrollbar-width:thin;--fs-scene-height:clamp(140px,45dvh,460px)}
+.floatTitle button:last-child,.floatTitle button[aria-pressed=true]{background:#11756b;color:#fff}
+.floatContent{flex:1;overflow:auto;min-height:0;padding:8px 10px;overscroll-behavior:contain;scrollbar-width:thin;--fs-scene-height:clamp(200px,52dvh,520px)}
+.demoWindow.large .versions,.demoWindow.large .demoCaption{display:none}
+.demoWindow.large .demoBody{margin:0;padding:0;border:0}
 .floatContent .demoCard{background:none;border:0;margin:0;padding:0;box-shadow:none}
 .floatContent .versions{gap:6px}.floatContent .demoCaution{margin:5px 0 0}
 .timeline .locate{font-size:12px;padding:5px 9px;white-space:nowrap;color:#256159;background:#fff;border:1px solid #c4ddd7}.timeline .locate{margin-left:8px}
@@ -681,13 +682,24 @@ function floatDemo(state,number,home,content,onChange){
  const label=add(bar,'strong',title);
  const retry=button(bar,'独立窗口',openPopup);
  retry.title='若被拦截，请允许本站弹出窗口后重试';retry.hidden=true;
+ let large=false;
+ const expand=button(bar,'大画面',()=>{
+  large=!large;
+  if(large&&state.demoFolded)onChange(true);
+  pane.classList.toggle('large',large);
+  expand.setAttribute('aria-pressed',String(large));
+  expand.textContent=large?'还原布局':'大画面';
+  stage.scrollTop=0;fit();
+ });
+ expand.setAttribute('aria-pressed','false');
+ expand.title='收起版本和说明，为动画留出更多空间';
  button(bar,'定位题目',()=>{window.focus?.();state.stem.scrollIntoView({block:'center'})});
  button(bar,'放回题内',dock);
  const stage=add(pane,'div','','floatContent');
  let desktop,observer,inline=false,x,y,drag,resizeFrame=0;
  state.dock=floatingDemo=dock;
  window.addEventListener('pagehide',dock);
- const width=560,height=660;
+ const width=620,height=720;
  // Request the window during the click, before the browser consumes user activation.
  try{
   if(window.documentPictureInPicture?.requestWindow){
@@ -767,7 +779,9 @@ function floatDemo(state,number,home,content,onChange){
   if(state.dock!==dock)return;
   const canvasHeight=state.motion?.canvasHeight;
   if(canvasHeight&&stage.clientHeight){
-   const room=Math.max(140,stage.clientHeight-24-content.offsetHeight+canvasHeight);
+   // Keep a usable canvas even when a long explanation needs scrolling.
+   const floor=Math.min(320,Math.max(200,Math.round(stage.clientHeight*.48)));
+   const room=Math.max(floor,stage.clientHeight-16-content.offsetHeight+canvasHeight);
    if(Math.abs(room-canvasHeight)>1)stage.style.setProperty('--fs-scene-height',room+'px');
   }
   if(!inline)return;
@@ -982,10 +996,36 @@ function createPromptEditor(box){
   }catch(e){message(needsRefresh(e)?studyCache.refreshMessage:e.message||'保存失败，请重试。',true)}
   finally{saving=false;controls()}
  }
- controls();return {open,sync};
+ controls();return {open,sync,dirty:()=>saving||!save.disabled};
 }
 function refreshCacheMarks(){
  if(!cacheFrame)cacheFrame=requestAnimationFrame(()=>{cacheFrame=0;report?.updateBatch?.()});
+}
+// The index resolves for the whole paper at once. Yield between small batches
+// of DOM fingerprints, giving the landing question and visible cards priority.
+function waitForCacheCheck(session,number){
+ return new Promise(resolve=>{
+  const queue=session.checks??=new Map();
+  function drain(){
+   if(session!==paperCache){
+    for(const done of queue.values())done();
+    queue.clear();return;
+   }
+   let budget=6;
+   function take(key){
+    const done=queue.get(key);
+    if(done&&budget){queue.delete(key);budget--;done()}
+   }
+   if(jumpToCache===session.path)take(session.first);
+   for(const row of report?.nearby?.values()||[])if(row)take(row.n);
+   for(const key of queue.keys()){if(!budget)break;take(key)}
+   if(queue.size)setTimeout(drain,0);
+  }
+  if(!queue.size)queueMicrotask(drain);
+  // A replaced card may reuse the same number while the old check is queued.
+  queue.get(number)?.();
+  queue.set(number,resolve);
+ });
 }
 function loadPaper(path,generation={}){
  const session=paperCache={path,entries:{},error:'',generation};
@@ -1049,7 +1089,10 @@ function mount(card,stem,number){
  const turns=[],versions=[];
  const recent=()=>turns.slice(-5).map(({text,answer})=>({question:text,answer}));
  let cached='',unmatched='',checking=false,wantOpen=false,meta,sessionAtRender;
- let storedDigest='',recordVersion='',clearing=false,pendingSave=Promise.resolve(),revision=0,removals=0;
+ let storedDigest='',recordVersion='',clearing=false,pendingSave=Promise.resolve(),revision=0,removals=0,saving=0;
+ state.needsLeaveWarning=()=>saving||clearing||go.classList.contains('wait')||
+  (saved&&(busy||!storedDigest||paperCache?.disabled||box.querySelector('.cacheWarning')||
+   box.querySelector('.compose textarea')?.value.trim()||state.promptEditor?.dirty()));
  state.forgetAnswer=key=>{
   if(String(number)!==key)return;
   revision++;removals++;
@@ -1068,8 +1111,8 @@ function mount(card,stem,number){
   return cached||unmatched?restoreCache():analyze();
  },'go');
  const idleLabel=()=>readFailed?'重试缓存':conflict?'旧缓存':cached||unmatched?'查看缓存':'AI 分析';
- state.restoreNearby=()=>{
-  if(!saved&&!busy&&!checking&&!state.show&&!readFailed&&(cached||unmatched&&!checkedRecord))restoreCache(false,true);
+ state.restoreNearby=(stillNear=()=>true)=>{
+  if(!saved&&!busy&&!checking&&!state.show&&!readFailed&&(cached||unmatched&&!checkedRecord))return restoreCache(false,true,stillNear);
  };
  state.checkCache=async session=>{
   if(saved||busy)return;
@@ -1079,6 +1122,8 @@ function mount(card,stem,number){
    if(paperCache!==session||mounted.get(card)!==state)return;
    const expected=session.entries[number];
    if(!expected)return;
+   await waitForCacheCheck(session,number);
+   if(paperCache!==session||mounted.get(card)!==state||session.entries[number]!==expected)return;
    state.fingerprint=questionKey(stem,state.group);watchImages();
    const stableKey=stableCacheKey(state.fingerprint);
    let match=await cacheDigest(stableKey)===expected||
@@ -1109,7 +1154,7 @@ function mount(card,stem,number){
      });
     }
     if(wantOpen&&(cached||unmatched))restoreCache();
-    else if(!scrolling&&report?.nearby?.has(card))state.restoreNearby();
+    else if((cached||unmatched)&&report?.nearby?.has(card))report.queueRestore(card);
     wantOpen=false;
    }
   }
@@ -1119,7 +1164,8 @@ function mount(card,stem,number){
   if(clearing)return;
   // Each write must use the version returned by the previous write from this card.
   const write=++revision,session=paperCache;
-  return pendingSave=pendingSave.then(()=>saveRecord(session,write,originalRecord));
+  saving++;
+  return pendingSave=pendingSave.then(()=>saveRecord(session,write,originalRecord)).finally(()=>{saving--});
  }
  async function saveRecord(session,write,originalRecord){
   if(write!==revision||!session||session!==paperCache||session.disabled||session.path!==solutionKey()||mounted.get(card)!==state||!state.matches())return;
@@ -1193,13 +1239,13 @@ function mount(card,stem,number){
    button(box,'重新分析',()=>{state.dock?.();state.motion?.dispose();state.motion=null;analyze()});
   }else button(box,'重试加载',()=>restoreCache());
  }
- async function restoreCache(confirmMatch=false,nearbyOnly=false){
+ async function restoreCache(confirmMatch=false,nearbyOnly=false,stillNear=()=>true){
   if(!(cached||unmatched)||saved)return;
   if(needsRefresh(null,nearbyOnly))return;
   if(!nearbyOnly)selectMaterial();
   if(busy){if(!nearbyOnly)wantOpen=true;return}
   const session=paperCache,digest=cached||unmatched;
-  const valid=()=>paperCache===session&&session.entries[number]===digest&&solutionKey()===session.path&&mounted.get(card)===state&&state.matches();
+  const valid=()=>paperCache===session&&session.entries[number]===digest&&solutionKey()===session.path&&mounted.get(card)===state&&(wantOpen||stillNear())&&state.matches();
   state.dock?.();state.motion?.dispose();state.motion=null;
   busy=go.disabled=true;go.textContent='读取中';ensurePanel();box.replaceChildren();
   let restore,display=false;
@@ -1233,15 +1279,15 @@ function mount(card,stem,number){
     if(!match&&payload.material&&!d.basis)changed=true;
    }
    if(!valid())return;
-   checkedRecord=true;conflict=changed;readFailed=false;
+   conflict=changed;readFailed=false;
    if(changed){cached='';unmatched=digest}
-   if(changed&&nearbyOnly&&!wantOpen){refreshCacheMarks();return}
+   if(changed&&nearbyOnly&&!wantOpen){checkedRecord=true;refreshCacheMarks();return}
    if(!globalThis.katex&&/\$|\\[\[(]/.test(JSON.stringify(record))){
     try{await (mathModule??=import(chrome.runtime.getURL('vendor/katex.min.js')))}
     catch(e){mathModule=null;needsRefresh(e,true)}
    }
    if(!valid())return;
-   display=true;restore=holdReadingPosition(card);
+   checkedRecord=display=true;restore=holdReadingPosition(card);
    if(!payload)return showRecord(record,'原题尚未完整加载，暂时显示缓存内容。');
    if(changed)return showRecord(record,'题目内容与缓存不一致，请核对后使用。',true);
    images=media;question=payload;
@@ -2097,16 +2143,51 @@ async function prepareBatchImages(card,signal){
   catch{}finally{if(loading===null)img.removeAttribute('loading');else img.setAttribute('loading',loading);clearTimeout(timer);signal.removeEventListener('abort',release)}
  }));
 }
+// Only automatic reads wait here. Clicking a question always opens it directly.
+function autoRestores(view,nearby){
+ const queue=new Set();
+ let frame=0,running=0;
+ function resume(){
+  if(!frame&&!scrolling&&report===view&&queue.size&&running<2)frame=requestAnimationFrame(next);
+ }
+ function next(){
+  frame=0;
+  if(scrolling||report!==view)return;
+  while(queue.size){
+   const selected=view.byNumber.get(view.selected);
+   const card=queue.has(selected)?selected:queue.values().next().value;
+   queue.delete(card);
+   const state=mounted.get(card);
+   if(!state||!nearby.has(card))continue;
+   // Siblings share the material. A hidden sibling can wait until selected.
+   const current=state.group&&materialSelection.get(state.group);
+   if(current&&current!==state)continue;
+   const work=state.restoreNearby(()=>{
+    if(report!==view||!nearby.has(card))return false;
+    if(!scrolling)return true;
+    // A read may finish during a new fling. Delay image extraction and
+    // layout until scrolling stops. An explicit open bypasses this guard.
+    queue.add(card);return false;
+   });
+   if(!work)continue;
+   running++;
+   work.finally(()=>{running--;resume()});
+   break;
+  }
+  resume();
+ }
+ view.queueRestore=card=>{queue.add(card);resume()};
+ return {resume,stop(){cancelAnimationFrame(frame);queue.clear()}};
+}
 // Match the rail's border-box width to Fenbi's actual left gutter, independent of viewport width.
 function responsiveNav(view,nav,compact,toolbox){
  let mode='',rail=0,peek=false,manual=false,touched=false,frame=0,targets=new Set();
  function render(){
-  const floating=mode==='tab'||mode==='edge'||mode==='corner';
+  const floating=mode==='tab'||mode==='edge';
   const small=floating?!peek:manual;
   const opening=nav.hasAttribute('data-small')&&!small;
   nav.toggleAttribute('data-slim',mode==='slim');
-  nav.toggleAttribute('data-edge',mode==='edge'||mode==='corner');
-  nav.toggleAttribute('data-corner',mode==='corner');
+  nav.toggleAttribute('data-edge',mode==='edge');
   nav.toggleAttribute('data-small',small);
   compact.setAttribute('aria-label',small?'展开题号':'收起题号');
   compact.setAttribute('aria-expanded',String(!small));
@@ -2134,7 +2215,7 @@ function responsiveNav(view,nav,compact,toolbox){
   if(!Number.isFinite(left))left=0;
   const width=left>=38?Math.min(52,Math.floor(left)):52;
   if(rail!==width){rail=width;nav.style.setProperty('--rail',rail+'px')}
-  const next=left>=48?'wide':left>=38?'slim':left>=29?'tab':left>=17?'edge':'corner';
+  const next=left>=48?'wide':left>=38?'slim':left>=29?'tab':'edge';
   if(next===mode)return;
   mode=next;peek=false;render();
   if(view.job.running)view.updateBatch();
@@ -2142,6 +2223,7 @@ function responsiveNav(view,nav,compact,toolbox){
  function scheduleFit(){if(!frame)frame=requestAnimationFrame(measure)}
  // Include nearby cards so normal scrolling needs no full-paper geometry pass.
  const nearby=new Map();
+ const restores=autoRestores(view,nearby);
  // Observe only changes in width. A paragraph expanding vertically cannot
  // change either gutter. Retain observations for cards that stay in range.
  const widths=new WeakMap(),observed=new Set();
@@ -2189,9 +2271,10 @@ function responsiveNav(view,nav,compact,toolbox){
   if(view!==report)return;
   if(geometryDirty){geometryDirty=false;watchNearby()}
   for(const card of pending){
-   const state=mounted.get(card);state?.restoreNearby();state?.syncVisuals();
+   if(!nearby.has(card))continue;
+   mounted.get(card)?.syncVisuals();view.queueRestore(card);
   }
-  pending.clear();
+  pending.clear();restores.resume();
  };
  const proximity=new IntersectionObserver(entries=>{
   if(report!==view)return;
@@ -2216,7 +2299,7 @@ function responsiveNav(view,nav,compact,toolbox){
   if(nearby.size)watchNearby();
  };
  view.fit=scheduleFit;
- view.stopLayout=()=>{centerObserver?.disconnect();proximity.disconnect();observer.disconnect();positions.disconnect();cancelAnimationFrame(frame)};
+ view.stopLayout=()=>{restores.stop();centerObserver?.disconnect();proximity.disconnect();observer.disconnect();positions.disconnect();cancelAnimationFrame(frame)};
  view.hidePeek=()=>{if(peek){peek=false;render()}};
  view.toggleNav=()=>{
   if(mode==='wide'||mode==='slim'){
@@ -2240,6 +2323,19 @@ function syncCards(rows,keep){
  for(const r of rows)if(!mounted.has(r.c)){
   mount(r.c,r.c.querySelector(stemSel),r.n);mounted.get(r.c).text=r.text;
  }
+}
+function canOpenCachedPaper(view,item){
+ if(view!==report||view.path!==solutionKey())return false;
+ // Revisiting this very paper should not push a hash-only history entry.
+ if(solutionKey(new URL(item.url))===view.path||item.id&&item.id===paperCache?.id){
+  const row=view.rows.find(r=>paperCache?.entries[r.n]);
+  if(row)view.jump(row);else view.dismiss();
+  return false;
+ }
+ if(view.job.running||[...mounted.values()].some(state=>state.needsLeaveWarning())){
+  return confirm('当前页有未完成的任务或未保存的内容。离开可能丢失进度。\n仍要在当前页打开试卷吗？按住 Ctrl 点击可另开标签页。');
+ }
+ return true;
 }
 function scan(){
  const path=solutionKey();
@@ -2296,7 +2392,7 @@ function scan(){
   if(paperCache.disabled)add(list,'small','自动缓存已关闭，开启后可恢复分析。');
   if(paperCache.error)add(list,'small',paperCache.error);
   const items=add(list,'div','正在读取…','paperList');
-  try{studyCache.rows(items,(await studyCache.list()).papers)}
+  try{studyCache.rows(items,(await studyCache.list()).papers,null,item=>canOpenCachedPaper(view,item))}
   catch(e){items.textContent=e.message;needsRefresh(e)}
  },'cacheToggle');
  toolbox.icon(cacheButton,'M3 6h7l2 2h9v12H3zM3 6V4h7l2 2h7v2M7 12h10M7 16h6');
@@ -2424,12 +2520,25 @@ function schedule(){
  }
  setTimeout(run,125);
 }
-// Ignore insertions of our own explanations. Fenbi layout and data changes still trigger a scan.
+// Replacing an analysis removes several hosts before inserting their successors.
+// Only rescan if Fenbi removed a host that we still expect to be on the page.
+function studyMutation(r,el){
+ if(r.type!=='childList')return false;
+ for(const node of r.addedNodes)if(node.nodeType!==1||!node.localName.startsWith('fenbi-study-'))return false;
+ for(const node of r.removedNodes){
+  if(node.nodeType!==1||!node.localName.startsWith('fenbi-study-'))return false;
+  if(node.isConnected)continue;
+  const card=el?.closest('.ti-container'),state=mounted.get(card);
+  if(node===report?.host||node===sources.get(card)?.host||node===state?.action.host||
+     node===state?.panel?.host||state?.parts.includes(node))return false;
+ }
+ return true;
+}
 const observer=new MutationObserver(records=>{
  if(!report&&!isSolutionPage())return;
- if(records.every(r=>r.type==='childList'&&!r.removedNodes.length&&[...r.addedNodes].every(n=>n.nodeType===1&&n.localName.startsWith('fenbi-study-'))))return;
  if(report?.path!==solutionKey()||records.some(r=>{
   const el=r.target.nodeType===1?r.target:r.target.parentElement;
+  if(studyMutation(r,el))return false;
   // Folded discussions, video and explanations are read on demand. Their
   // contents don't affect the index. Still catch replaced sections and cards.
   if(el?.closest('.title-right,[id^="section-solution-"],[id^="section-discussion-"],[id^="section-note-"],[id^="section-video-"]'))return false;

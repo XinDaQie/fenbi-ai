@@ -1,15 +1,17 @@
 const studyReading=(()=>{
+ const hideTimerDefault=false;
+ const hideTimer=value=>typeof value==='boolean'?value:hideTimerDefault;
  const fonts={'跟随粉笔':'','宋体':"'Times New Roman',SimSun,'宋体',serif",'微软雅黑':"'Microsoft YaHei',sans-serif",'仿宋':"'Times New Roman',FangSong,'仿宋',serif",'楷体':"'Times New Roman',KaiTi,'楷体',serif",'黑体':"SimHei,'黑体',sans-serif",'系统默认':'system-ui,sans-serif'};
  function normalize(value){
   const font=Object.hasOwn(fonts,value?.font)?value.font:'跟随粉笔',size=value?.size;
   return {font,size:Number.isInteger(size)&&size>=14&&size<=28?size:18};
  }
  function apply(el,values){const {font,size}=normalize(values);el.style.setProperty('--fs-family',fonts[font]);el.style.setProperty('--fs-size',size+'px')}
- return {fonts,normalize,apply,async load(){return normalize((await chrome.storage.local.get('studyReading')).studyReading)}};
+ return {fonts,normalize,apply,hideTimer,async load(){return normalize((await chrome.storage.local.get('studyReading')).studyReading)}};
 })();
 
 if(location.protocol==='https:'){
- let hide=true,reading,active=false;
+ let hide=studyReading.hideTimer(),reading,active=false;
  function sync(){
   const root=document.documentElement;if(!root)return;
   const exercise=location.pathname.startsWith('/ti/exam/exercise/');
@@ -22,10 +24,10 @@ if(location.protocol==='https:'){
  }
  sync();if(!document.documentElement){const init=new MutationObserver(()=>{if(document.documentElement){sync();init.disconnect()}});init.observe(document,{childList:true})}
  window.addEventListener('popstate',sync);window.navigation?.addEventListener('currententrychange',sync);
- chrome.storage.local.get(['hideTimer','studyReading']).then(p=>{hide=p.hideTimer!==false;reading=studyReading.normalize(p.studyReading);sync()});
+ chrome.storage.local.get(['hideTimer','studyReading']).then(p=>{hide=studyReading.hideTimer(p.hideTimer);reading=studyReading.normalize(p.studyReading);sync()}).catch(()=>{/* Keep the initial defaults. */});
  chrome.storage.onChanged.addListener((changes,area)=>{
   if(area!=='local'||!('hideTimer' in changes||'studyReading' in changes))return;
-  if(changes.hideTimer)hide=changes.hideTimer.newValue!==false;
+  if(changes.hideTimer)hide=studyReading.hideTimer(changes.hideTimer.newValue);
   if(changes.studyReading)reading=studyReading.normalize(changes.studyReading.newValue);
   sync();
  });

@@ -26,6 +26,7 @@ function setupPaging(){
  window.addEventListener('pageshow',e=>{if(e.persisted)show()});
 }
 setupPaging();
+let hasModelDraft=()=>false;
 async function setupCache(){
  const style=document.createElement('style');style.textContent=studyCache.css;document.head.append(style);
  const section=$('#cache'),field=$('#cacheEnabled'),out=$('#cacheStatus'),rows=$('#cacheRows');
@@ -46,7 +47,8 @@ async function setupCache(){
    $('#pluginFolder').textContent=data.folder;$('#cacheFolder').textContent=data.cache;
    $('#pluginBytes').textContent=studyCache.size(data.installed)+'（扩展和本机助手）';
    $('#cacheBytes').textContent=studyCache.size(data.bytes);
-   studyCache.rows(rows,data.papers,p=>update('cacheDelete',p));
+   studyCache.rows(rows,data.papers,p=>update('cacheDelete',p),()=>
+    !hasModelDraft()||confirm('接口配置尚未保存。仍要离开设置页吗？按住 Ctrl 点击可另开标签页。'));
    summary();message(action?'已删除，当前页面的分析保留到刷新。':'');
   }catch(e){message(e.message,true)}
   finally{busy=refresh.disabled=false;clear.disabled=!total}
@@ -73,7 +75,7 @@ async function setupPage(){
  let prefs;
  try{prefs=await chrome.storage.local.get(keys)}catch{out.textContent='读取页面设置失败，请刷新后重试。';return}
  for(const key of keys){
-  const field=$('#'+key);field.checked=prefs[key]!==false;field.disabled=false;
+  const field=$('#'+key);field.checked=key==='hideTimer'?studyReading.hideTimer(prefs[key]):prefs[key]!==false;field.disabled=false;
   field.onchange=async()=>{
    field.disabled=true;out.textContent='';
    try{await chrome.storage.local.set({[key]:field.checked})}
@@ -109,6 +111,7 @@ async function setupModels(){
  const form=$('#modelForm'),out=$('#modelStatus'),list=$('#profiles'),name=$('#profileName'),secret=$('#secret');
  const web=$('#webSearch'),url=$('#endpoint'),format=$('#format'),model=$('#model'),params=$('#params');
  let profiles,selected,openedName,busy=false,locked=true,ready=false,dirty=false;
+ hasModelDraft=()=>dirty;
  const conflict='此接口已在其他页面更名或删除，请复制需要保留的修改后刷新。';
  const outdated=()=>selected&&profiles.list.find(p=>p.id===selected)?.name!==openedName;
  async function latestProfiles(){

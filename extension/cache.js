@@ -54,7 +54,7 @@ const studyCache=(()=>{
   return {...result,papers:[...items.values()]};
  }
  const pages=new WeakMap(),perPage=5;
- function rows(container,papers,remove){
+ function rows(container,papers,remove,canOpen){
   const pref=pages.get(container)||{page:0,query:''};pages.set(container,pref);
   if(!papers.length){pref.page=0;pref.query=''}
   container.replaceChildren();
@@ -83,7 +83,13 @@ const studyCache=(()=>{
     link.title=item.title||'无法读取的试卷';
     node(link,'span','paperTitle',link.title);
     if(/^https:\/\/spa\.fenbi\.com\/ti\/(?:exam\/solution\/|view\/questions\/solution\?questionIds=)/.test(item.url)){
-     link.href=item.url+'#study-cache';link.target='_blank';link.rel='noopener noreferrer';
+     // Fenbi's solution header calls history.back(). A fresh tab has no
+     // previous entry. Let the browser navigate normally, including Ctrl+click.
+     link.href=item.url+'#study-cache';link.target='_self';link.rel='noopener noreferrer';
+     if(canOpen)link.onclick=e=>{
+      if(e.defaultPrevented||e.button||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+      if(!canOpen(item))e.preventDefault();
+     };
     }
     const meta=node(link,'small','paperMeta');
     node(meta,'span','paperCount',item.count+' 题');

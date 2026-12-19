@@ -90,8 +90,14 @@ function mountStudyMotion(parent,data,onEdit,allowRepair=false,modelOnly=false){
  button,select{border:1px solid #d9e5e8;border-radius:6px;background:white;padding:4px 9px;font:inherit;color:inherit;cursor:pointer}button:hover{background:#eff8f6}.active,#play,button[aria-pressed=true]{background:#117568;color:white}input{flex:1;min-width:60px;accent-color:#117568}output{min-width:38px}
  .scene{position:relative;background:radial-gradient(ellipse,#fff,#eff6f8)}canvas{display:block;width:100%;height:var(--fs-scene-height,clamp(270px,39vh,390px));cursor:grab;touch-action:none}canvas:active{cursor:grabbing}.hint{position:absolute;bottom:7px;text-align:center;width:100%;pointer-events:none;color:#597686;font-size:11px}#result{font-size:12px;color:#486674;padding:0 12px 10px}
  .controls select{max-width:130px}#result:empty{display:none}.scene.flat canvas{height:var(--fs-scene-height,clamp(210px,30vh,305px));cursor:default}.flat .hint{display:none}
+ .zoom{display:inline-flex;align-items:center;border:1px solid #d9e5e8;border-radius:7px;background:#f6fafb}
+ .zoom button{padding:3px 7px;min-width:28px;background:transparent;border:0;font-size:16px;line-height:21px;color:#16645f}
+ .zoom button:hover:enabled{background:#e0f2ef}.zoom button:disabled{opacity:.36;cursor:default}
+ .zoom #zoomReset{font-size:12px;font-variant-numeric:tabular-nums;min-width:48px;padding:3px 4px}
+ .scene.flat.zoomed canvas{cursor:grab;touch-action:none}.scene.flat.zoomed canvas:active{cursor:grabbing}
  #edit{padding:0 12px 10px}summary{cursor:pointer;color:#026c65}#maps{display:flex;gap:18px;flex-wrap:wrap;padding:7px 0}.map{display:grid;gap:2px;margin-top:4px}.map button{width:22px;height:22px;padding:0;border:1px solid #6c8194;border-radius:3px}.map .G{background:#737d88}.map .blank{border:1px dashed #c6d0d9;background:#f3f7f8}#editError{color:#aa491e;margin-left:8px}
- </style><div class="row"><span id="name"></span><button id="front">主视</button><button id="left">左视</button><button id="top">俯视</button><button id="xray" aria-pressed="false">透视</button><button id="reset">复位</button></div>
+ </style><div class="row"><span id="name"></span><button id="front">主视</button><button id="left">左视</button><button id="top">俯视</button><button id="xray" aria-pressed="false">透视</button><button id="reset">复位</button>
+ <div class="zoom" role="group" aria-label="画面缩放"><button id="zoomOut" title="缩小" aria-label="缩小画面">−</button><button id="zoomReset" title="恢复原始大小并居中">100%</button><button id="zoomIn" title="放大" aria-label="放大画面">+</button></div></div>
  <div class="scene"><canvas></canvas><div class="hint"></div></div><div class="controls"><button id="play">播放</button><label for="progress"></label><input id="progress" type="range" min="0" max="1000" value="0"><output></output><select aria-label="切换布局"></select><select id="speed" aria-label="播放速度"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select><button id="reverse" aria-pressed="false">倒放</button></div><div id="ladder" hidden><div id="steps"></div><button id="group">连通组着色</button></div><div id="result"></div><details id="edit" hidden><summary>核对灰白格</summary><div id="maps"></div><small>点击切换白、灰、空格</small> <button id="apply">重新计算</button><span id="editError"></span></details><slot></slot>`;
  const $=q=>root.querySelector(q),all=q=>[...root.querySelectorAll(q)],canvas=$('canvas'),ctx=canvas.getContext('2d');
  let view=window;
@@ -101,7 +107,25 @@ function mountStudyMotion(parent,data,onEdit,allowRepair=false,modelOnly=false){
  $('#xray').setAttribute('aria-pressed',String(xray));
  $('#xray').onclick=()=>{xray=!xray;$('#xray').setAttribute('aria-pressed',String(xray));draw()};
 let sequenceCells,component,groupColor=false;
-let model,t=0,yaw,pitch,zoom,frame,drag,layout=0;
+let model,t=0,yaw,pitch,zoom=1,panX=0,panY=0,frame,drag,layout=0;
+// Store offsets as fractions of the canvas so moving between windows keeps the view.
+function boundPan(v){
+ const limit=Math.max(0,(zoom-1)/2);
+ return Math.max(-limit,Math.min(limit,v));
+}
+function setZoom(value){
+ const previous=zoom;
+ zoom=Math.min(3,Math.max(.4,value));
+ panX=boundPan(panX*zoom/previous);panY=boundPan(panY*zoom/previous);
+ $('#zoomReset').textContent=Math.round(zoom*100)+'%';
+ $('#zoomOut').disabled=zoom<=.4;$('#zoomIn').disabled=zoom>=3;
+ $('.scene').classList.toggle('zoomed',zoom>1);
+ if(flat)canvas.style.touchAction=zoom>1?'none':'auto';
+ $('.hint').textContent=zoom>1?'拖动旋转 · Shift + 拖动平移 · 双击复位':'拖动旋转 · Shift + 滚轮缩放 · 双击复位';
+}
+$('#zoomIn').onclick=()=>{setZoom(zoom+.25);draw()};
+$('#zoomOut').onclick=()=>{setZoom(zoom-.25);draw()};
+$('#zoomReset').onclick=()=>{setZoom(1);draw()};
 const ink='#253f56',colors=['#d4eceb','#f8deb8','#dae6ff','#eedff8','#bfe8d8','#ffdcd2'];
 // Interpolate transforms rather than morphing or resampling the source pictures.
 function interpolate(rows,progress){
@@ -111,7 +135,7 @@ function interpolate(rows,progress){
 }
 function drawFlat(w,h){
  const scale=Math.min(w,h)/110;
- ctx.save();ctx.translate(w/2,h/2);ctx.scale(scale,scale);ctx.translate(-50,-50);
+ ctx.save();ctx.translate(w/2,h/2);ctx.scale(scale*zoom,scale*zoom);ctx.translate(-50,-50);
  for(const shape of model.figures){
   const [x,y,angle,sx,sy,opacity]=interpolate(shape.keys,t);
   if(opacity===0)continue;
@@ -140,6 +164,7 @@ function draw(){
  const W=canvas.clientWidth,H=canvas.clientHeight,d=Math.min(2,view.devicePixelRatio||devicePixelRatio);if(!W||!H)return;
  if(canvas.width!==Math.round(W*d)||canvas.height!==Math.round(H*d)){canvas.width=Math.round(W*d);canvas.height=Math.round(H*d)}
  ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,W,H);ctx.lineJoin='round';ctx.lineCap='round';
+ if(panX||panY)ctx.translate(panX*W,panY*H);
  if(flat)return drawFlat(W,H);
  const {right,down,eye}=basis(),h=eye[2];
  const xy=p=>[dot(p,right),dot(p,down)];let center,scale;
@@ -256,7 +281,7 @@ function steps(){
 }
 $('#group').onclick=()=>{groupColor=!groupColor;$('#group').setAttribute('aria-pressed',groupColor);draw()};
 function show(next){
- $('.scene').hidden=false;$('.controls').hidden=modelOnly;model=next;stop();layout=0;zoom=1;
+ $('.scene').hidden=false;$('.controls').hidden=modelOnly;model=next;stop();layout=0;setZoom(1);
  if(modelOnly){
   if(flat)model.title='平面模型';
   if(model.kind==='drawing')model.title='立体模型';
@@ -267,7 +292,6 @@ function show(next){
  const s=$('select');s.replaceChildren();s.hidden=!(model.solutions?.length>1);if(!s.hidden)model.solutions.forEach((_,i)=>s.add(new Option(`方案 ${i+1} / ${model.solutions.length}`,i)));
  for(const el of all('#front,#left,#top,#reset'))el.hidden=flat;
  $('.scene').classList.toggle('flat',flat);
- $('.hint').textContent='拖动旋转 · Shift + 滚轮缩放 · 双击复位';
  $('label').textContent=flat||phases||model.kind==='drawing'?'进度':model.kind==='wire'?'视角':model.kind==='net'?'折叠':model.kind==='cut'?'截面':model.pieces?'拆分':'分层';
  t=0;pose();steps();progress(modelOnly&&['net','cut'].includes(model.kind)?1:0);stop();
 }
@@ -287,12 +311,24 @@ $('#play').onclick=()=>{
  frame=view.requestAnimationFrame(tick);
 };
 $('#progress').oninput=e=>{progress(e.target.value/1000);stop()};
-for(const [id,x,y] of [['front',0,0],['left',-Math.PI/2,0],['top',0,Math.PI/2]])$('#'+id).onclick=()=>{if(!model)return;stop();if(model.kind==='views'){groupColor=false;$('#group').setAttribute('aria-pressed','false');progress(0)}manual=null;yaw=x;pitch=y;zoom=1;draw()};
-$('#reset').onclick=canvas.ondblclick=()=>{if(!model)return;stop();pose();zoom=1;draw()};
+for(const [id,x,y] of [['front',0,0],['left',-Math.PI/2,0],['top',0,Math.PI/2]])$('#'+id).onclick=()=>{if(!model)return;stop();if(model.kind==='views'){groupColor=false;$('#group').setAttribute('aria-pressed','false');progress(0)}manual=null;yaw=x;pitch=y;setZoom(1);draw()};
+$('#reset').onclick=canvas.ondblclick=()=>{if(!model)return;stop();pose();setZoom(1);draw()};
 // Rotate in screen space, including at the poles and after a fold flips the camera.
-canvas.onpointerdown=e=>{if(flat||!model)return;stop();canvas.setPointerCapture(e.pointerId);drag={...basis(),x:e.clientX,y:e.clientY}};
+canvas.onpointerdown=e=>{
+ if(!model||drag||e.button)return;
+ const pan=zoom>1&&(flat||e.shiftKey);
+ if(flat&&!pan)return;
+ if(!pan)stop();
+ canvas.setPointerCapture(e.pointerId);
+ drag={...(pan?{panX,panY}:basis()),pan,x:e.clientX,y:e.clientY,id:e.pointerId};
+};
 canvas.onpointermove=e=>{
- if(!drag)return;
+ if(!drag||drag.id!==e.pointerId)return;
+ if(drag.pan){
+  panX=boundPan(drag.panX+(e.clientX-drag.x)/Math.max(1,canvas.clientWidth));
+  panY=boundPan(drag.panY+(e.clientY-drag.y)/Math.max(1,canvas.clientHeight));
+  draw();return;
+ }
  const dx=(e.clientX-drag.x)*.009,dy=(e.clientY-drag.y)*.009;
  const mix=(a,b,r)=>add(mul(a,Math.cos(r)),mul(b,Math.sin(r)));
  const right=mix(drag.right,drag.eye,dx),depth=mix(drag.eye,drag.right,-dx);
@@ -300,14 +336,12 @@ canvas.onpointermove=e=>{
  if(!dragFrame)dragFrame=view.requestAnimationFrame(()=>{dragFrame=0;draw()});
 };
 canvas.onlostpointercapture=()=>drag=null;
-function wheel(e){if(!e.shiftKey)return;e.preventDefault();zoom=Math.max(.4,Math.min(3,zoom*Math.exp(-e.deltaY*.001)));draw()}
+function wheel(e){if(!e.shiftKey)return;e.preventDefault();setZoom(zoom*Math.exp(-e.deltaY*.001));draw()}
 function arm(e){canvas.onwheel=e.shiftKey?wheel:null}
 function disarm(){canvas.onwheel=null}
 function leave(){disarm();view.removeEventListener('keydown',arm);view.removeEventListener('keyup',arm);view.removeEventListener('blur',disarm)}
-if(!flat){
- canvas.onpointerenter=e=>{arm(e);view.addEventListener('keydown',arm);view.addEventListener('keyup',arm);view.addEventListener('blur',disarm)};
- canvas.onpointerleave=leave;
-}
+canvas.onpointerenter=e=>{arm(e);view.addEventListener('keydown',arm);view.addEventListener('keyup',arm);view.addEventListener('blur',disarm)};
+canvas.onpointerleave=leave;
  if(solid.kind==='views'){
   $('#edit').hidden=false;
   const draft={kind:'views',front:[...solid.front],left:[...solid.left]};
@@ -326,7 +360,7 @@ if(!flat){
   for(const el of all('.row,.scene,.controls'))el.hidden=true;
   $('#edit').open=true;$('#result').textContent=repair;
  }else show(solid);
- if(flat){canvas.style.touchAction='auto';canvas.ondblclick=()=>{stop();progress(0)}}
+ if(flat)canvas.ondblclick=()=>{stop();setZoom(1);progress(0)};
  parent.append(host);
  let observer=new ResizeObserver(draw);
  function toggle(on){
@@ -347,7 +381,7 @@ if(!flat){
  }
  function position(at,view){
   if(!model)return;
-  zoom=1;stop();
+  setZoom(1);stop();
   if(!modelOnly)progress(at??0);else pose();
   if(!flat&&view){[yaw,pitch]=view.map(v=>v*Math.PI/180);manual=null;draw()}
   else if(modelOnly)draw();
