@@ -63,7 +63,8 @@ function mountStudyCases(parent,data,onEdit,allowRepair){
   try{select(i);break}catch(error){if(!allowRepair||i===items.length-1)throw error}
  }
  parent.append(host);
- return {host,get active(){return items[active].label},show(on){visible=on;child?.show(on)},dispose(){child?.dispose();host.remove()}};
+ return {host,get active(){return items[active].label},get canvasHeight(){return child?.canvasHeight},
+  show(on){visible=on;child?.show(on)},dispose(){child?.dispose();host.remove()}};
 }
 function mountStudyMotion(parent,data,onEdit,allowRepair=false,modelOnly=false){
  if(!modelOnly&&data?.kind==='cases')return mountStudyCases(parent,data,onEdit,allowRepair);
@@ -93,6 +94,7 @@ function mountStudyMotion(parent,data,onEdit,allowRepair=false,modelOnly=false){
  </style><div class="row"><span id="name"></span><button id="front">主视</button><button id="left">左视</button><button id="top">俯视</button><button id="xray" aria-pressed="false">透视</button><button id="reset">复位</button></div>
  <div class="scene"><canvas></canvas><div class="hint"></div></div><div class="controls"><button id="play">播放</button><label for="progress"></label><input id="progress" type="range" min="0" max="1000" value="0"><output></output><select aria-label="切换布局"></select><select id="speed" aria-label="播放速度"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select><button id="reverse" aria-pressed="false">倒放</button></div><div id="ladder" hidden><div id="steps"></div><button id="group">连通组着色</button></div><div id="result"></div><details id="edit" hidden><summary>核对灰白格</summary><div id="maps"></div><small>点击切换白、灰、空格</small> <button id="apply">重新计算</button><span id="editError"></span></details><slot></slot>`;
  const $=q=>root.querySelector(q),all=q=>[...root.querySelectorAll(q)],canvas=$('canvas'),ctx=canvas.getContext('2d');
+ let view=window;
  for(const button of all('button'))button.type='button';
  let visible=false,xray=data.xray===true&&!flat;
  $('#xray').hidden=flat||solid.kind==='wire'||solid.kind==='cut';
@@ -135,7 +137,7 @@ function basis(){
 function draw(){
  if(!model||!visible)return;
 
- const W=canvas.clientWidth,H=canvas.clientHeight,d=Math.min(2,devicePixelRatio);if(!W||!H)return;
+ const W=canvas.clientWidth,H=canvas.clientHeight,d=Math.min(2,view.devicePixelRatio||devicePixelRatio);if(!W||!H)return;
  if(canvas.width!==Math.round(W*d)||canvas.height!==Math.round(H*d)){canvas.width=Math.round(W*d);canvas.height=Math.round(H*d)}
  ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,W,H);ctx.lineJoin='round';ctx.lineCap='round';
  if(flat)return drawFlat(W,H);
@@ -234,7 +236,7 @@ const phases=!modelOnly&&!flat&&Array.isArray(data.phases)&&data.phases.length>=
 const captions=modelOnly?[]:flat?solid.captions:Array.isArray(data.captions)?data.captions.slice(0,11).map(v=>typeof v==='string'?v.slice(0,90):''):[];
 let playhead=0;
 function pose(){manual=null;if(camera){[yaw,pitch]=interpolate(camera,playhead).map(x=>x*Math.PI/180);return}yaw=.61+(model.kind==='wire'?2*Math.PI*t:model.kind==='blocks'&&!model.pieces||model.kind==='views'?t*Math.PI/2:0);pitch=.48;if(model.kind==='drawing'&&!model.segments)yaw+=2*Math.PI*t;if(model.kind==='net'){yaw=.65*t;pitch=.42*t}if(model.kind==='cut'){let n=model.n;if(n[2]<0)n=mul(n,-1);yaw=.72*(1-t)+Math.atan2(n[0],-n[1])*t;pitch=.56*(1-t)+Math.asin(Math.min(1,n[2]))*t}}
-function stop(){cancelAnimationFrame(frame);frame=0;$('#play').textContent=(direction===1?playhead>=1:playhead<=0)?'重播':'播放'}
+function stop(){if(frame)view.cancelAnimationFrame(frame);frame=0;$('#play').textContent=(direction===1?playhead>=1:playhead<=0)?'重播':'播放'}
 function progress(v){if(!model)return;playhead=v;t=phases&&model.kind!=='drawing'?interpolate(phases,v)[0]:v;
  if(captions.length){
   const caption=captions[Math.min(captions.length-1,Math.floor(v*captions.length))];
@@ -276,13 +278,13 @@ $('#play').onclick=()=>{
  if(!model)return;if(frame){stop();return}
  if((direction===1&&playhead>=1)||(direction===-1&&playhead<=0))progress(direction===1?0:1);
  const duration=Math.max(1800,Math.min(20000,Number.isFinite(data.duration)?data.duration*1000:Math.max(1,model.segments||0,captions.length,(phases?.length||1)-1,(camera?.length||1)-1)*2400));
- let last=performance.now();$('#play').textContent='暂停';
+ let last=view.performance.now();$('#play').textContent='暂停';
  function tick(now){
   const delta=Math.max(0,Math.min(100,now-last));last=now;
   progress(Math.max(0,Math.min(1,playhead+direction*delta*Number($('#speed').value)/duration)));
-  if(direction===1?playhead<1:playhead>0)frame=requestAnimationFrame(tick);else stop();
+  if(direction===1?playhead<1:playhead>0)frame=view.requestAnimationFrame(tick);else stop();
  }
- frame=requestAnimationFrame(tick);
+ frame=view.requestAnimationFrame(tick);
 };
 $('#progress').oninput=e=>{progress(e.target.value/1000);stop()};
 for(const [id,x,y] of [['front',0,0],['left',-Math.PI/2,0],['top',0,Math.PI/2]])$('#'+id).onclick=()=>{if(!model)return;stop();if(model.kind==='views'){groupColor=false;$('#group').setAttribute('aria-pressed','false');progress(0)}manual=null;yaw=x;pitch=y;zoom=1;draw()};
@@ -295,15 +297,15 @@ canvas.onpointermove=e=>{
  const mix=(a,b,r)=>add(mul(a,Math.cos(r)),mul(b,Math.sin(r)));
  const right=mix(drag.right,drag.eye,dx),depth=mix(drag.eye,drag.right,-dx);
  const down=mix(drag.down,depth,dy);manual={right,down,eye:cross(down,right)};
- if(!dragFrame)dragFrame=requestAnimationFrame(()=>{dragFrame=0;draw()});
+ if(!dragFrame)dragFrame=view.requestAnimationFrame(()=>{dragFrame=0;draw()});
 };
 canvas.onlostpointercapture=()=>drag=null;
 function wheel(e){if(!e.shiftKey)return;e.preventDefault();zoom=Math.max(.4,Math.min(3,zoom*Math.exp(-e.deltaY*.001)));draw()}
 function arm(e){canvas.onwheel=e.shiftKey?wheel:null}
 function disarm(){canvas.onwheel=null}
-function leave(){disarm();window.removeEventListener('keydown',arm);window.removeEventListener('keyup',arm);window.removeEventListener('blur',disarm)}
+function leave(){disarm();view.removeEventListener('keydown',arm);view.removeEventListener('keyup',arm);view.removeEventListener('blur',disarm)}
 if(!flat){
- canvas.onpointerenter=e=>{arm(e);window.addEventListener('keydown',arm);window.addEventListener('keyup',arm);window.addEventListener('blur',disarm)};
+ canvas.onpointerenter=e=>{arm(e);view.addEventListener('keydown',arm);view.addEventListener('keyup',arm);view.addEventListener('blur',disarm)};
  canvas.onpointerleave=leave;
 }
  if(solid.kind==='views'){
@@ -326,11 +328,22 @@ if(!flat){
  }else show(solid);
  if(flat){canvas.style.touchAction='auto';canvas.ondblclick=()=>{stop();progress(0)}}
  parent.append(host);
- const observer=new ResizeObserver(draw);
+ let observer=new ResizeObserver(draw);
  function toggle(on){
-  if(visible===on)return;visible=on;
-  if(on)observer.observe(canvas);
-  else{stop();leave();drag=null;cancelAnimationFrame(dragFrame);dragFrame=0;observer.disconnect();canvas.width=canvas.height=1}
+  // A hidden opener may stop receiving animation frames. Rebind to the window
+  // that owns the canvas without rebuilding the model, camera or playhead.
+  const owner=canvas.ownerDocument?.defaultView||window;
+  if(visible===on&&view===owner)return;
+  const resume=on&&!!frame;
+  if(visible){
+   stop();leave();drag=null;
+   if(dragFrame)view.cancelAnimationFrame(dragFrame);
+   dragFrame=0;observer.disconnect();
+  }
+  if(owner!==view){view=owner;observer=new view.ResizeObserver(draw)}
+  visible=on;
+  if(on){observer.observe(canvas);if(resume)$('#play').click()}
+  else canvas.width=canvas.height=1;
  }
  function position(at,view){
   if(!model)return;
@@ -339,5 +352,5 @@ if(!flat){
   if(!flat&&view){[yaw,pitch]=view.map(v=>v*Math.PI/180);manual=null;draw()}
   else if(modelOnly)draw();
  }
- return {host,position,show:toggle,dispose(){toggle(false);leave();host.remove()}};
+ return {host,position,get canvasHeight(){return canvas.clientHeight},show:toggle,dispose(){toggle(false);leave();host.remove()}};
 }
