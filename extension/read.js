@@ -183,9 +183,12 @@ const inlineCSS=`
 .demoBar .err{flex-basis:100%;min-width:0;font-size:13px;overflow-wrap:anywhere}
 .timeline{container-type:inline-size}
 .timeline:not(:empty){margin:8px 0 12px}
-.timeline details{min-width:0;border-top:1px solid #d9e8e8}
+.timeline details{position:relative;min-width:0;padding:0 0 1px 20px}
+.timeline details:not(:last-child)::before{content:'';position:absolute;left:6px;top:18px;bottom:-18px;border-left:1px solid #afd4cd;pointer-events:none}
 .timeline summary{display:flex;align-items:baseline;gap:8px;cursor:pointer;list-style:none;min-height:34px;line-height:22px;padding:7px 3px;color:#415e62}
 .timeline summary::-webkit-details-marker{display:none}
+.timeline summary::before{content:'';position:absolute;left:2px;top:14px;width:9px;height:9px;box-sizing:border-box;border:2px solid #7eafa7;border-radius:50%;background:white}
+.timeline details[open]>summary::before{background:#087c71;border-color:#087c71;box-shadow:0 0 0 3px #0b827115}
 .timeline summary:after{content:'';width:6px;height:6px;flex:none;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-3px) rotate(45deg);margin-right:4px}
 .timeline details[open]>summary:after{transform:rotate(225deg)}
 .timeline summary time{font:12px/20px 'Segoe UI',sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;color:#637c7d}
