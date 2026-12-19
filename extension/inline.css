@@ -7,6 +7,8 @@ fenbi-study-note,fenbi-study-panel{display:block;flex-basis:100%;width:100%;text
 fenbi-study-source{display:block;flex-basis:100%;width:100%;margin:4px 0 7px}
 fenbi-study-action{vertical-align:middle;flex:0 0 auto;margin-inline-start:8px}
 html[data-fs-lite-hide-card] app-answer-card{display:none!important}
+::highlight(fenbi-study-material){background-color:#ffe69b;color:#493808;text-decoration:underline #c78617}
+img[data-fs-material-focus]{outline:2px solid #11877b!important;outline-offset:2px;box-shadow:0 0 0 5px #11877b20!important}
 app-solution-overall .overall-item[data-fs-lite-overtime]{background:#fff4e5!important;border-radius:8px}
 app-solution-overall [data-fs-lite-overtime] :is(.answer-time,.answer-time *,.overall-item-title){color:#a54608!important}
 app-solution-overall [data-fs-lite-overtime] .answer-time{white-space:nowrap}

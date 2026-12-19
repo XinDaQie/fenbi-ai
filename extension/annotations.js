@@ -116,6 +116,96 @@ function stemNotes(stem,sentences,marks,summary){
 }
 
 // Keep original images intact for zoom, copy and follow-up requests.
+// Resolve quotations against the original text without inserting elements in the material.
+function materialEvidence(parts,material,images,nodes,lesson){
+ const clean=s=>typeof s==='string'?s.replace(/[\s\u200b\ufeff]/g,''):'';
+ const requested=Array.isArray(lesson.materialMarks)?lesson.materialMarks.slice(0,8):[];
+ if(!requested.length&&lesson.quote)requested.push({quote:lesson.quote});
+ const pictures=new Map(),labels=new Map(),ranges=[],targets=[];
+ for(const item of images){
+  const match=/^材料图(\d+)$/.exec(item.label),img=nodes.get(item);
+  if(!match||!img)continue;
+  labels.set(img,'【'+item.label+'】');
+  if(!item.formula)pictures.set(Number(match[1]),img);
+ }
+ const indexes=new Map();
+ function index(part){
+  if(indexes.has(part))return indexes.get(part);
+  let text='';const positions=[];
+  function walk(node){
+   if(node.nodeType===3){
+    for(let i=0;i<node.data.length;i++)if(clean(node.data[i])){
+     text+=node.data[i];positions.push([node,i]);
+    }
+   }else if(node.nodeType===1&&!node.matches('script,style,button,input,.input-radio,.input-checkbox,fenbi-study-note,fenbi-material-note,[hidden]')){
+    if(node.localName==='img'){
+     text+=labels.get(node)||'\uFFFC';positions.length=text.length;
+    }else for(const child of node.childNodes)walk(child);
+   }
+  }
+  walk(parts[part]);
+  const lines=new Map();let expected='';
+  for(const p of material[part]?.paragraphs||[]){
+   const start=expected.length;expected+=clean(p.text);
+   lines.set(p.n,[start,expected.length]);
+  }
+  if(expected!==text)lines.clear();
+  const result={text,positions,lines};indexes.set(part,result);return result;
+ }
+ for(const mark of requested){
+  const quote=clean(mark?.quote);
+  if(quote.length<2||quote.length>240||quote.includes('【材料图'))continue;
+  const hits=[];
+  for(let part=0;part<parts.length;part++){
+   if(mark.part!=null&&Number(mark.part)!==part+1)continue;
+   const {text,positions,lines}=index(part);
+   const line=lines.get(Number(mark.n));
+   if(mark.n!=null&&lines.size&&!line)continue;
+   const [from,to]=line||[0,text.length];
+   const at=text.indexOf(quote,from);
+   if(at<0||at+quote.length>to)continue;
+   const again=text.indexOf(quote,at+1);
+   if(again>=0&&again+quote.length<=to){hits.length=0;break}
+   hits.push([positions[at],positions[at+quote.length-1]]);
+  }
+  if(hits.length!==1)continue;
+  const [start,last]=hits[0];if(!start||!last)continue;
+  const range=new Range();range.setStart(...start);range.setEnd(last[0],last[1]+1);
+  if(clean(range.toString())!==quote||range.cloneContents().querySelector('img,svg,math'))continue;
+  ranges.push(range);targets.push(start[0].parentElement);
+ }
+ const ids=Array.isArray(lesson.materialFigures)?lesson.materialFigures.slice(0,6):[];
+ if(lesson.figure)ids.push(lesson.figure);
+ // Older records may refer to a material image only through a drawing instruction.
+ const old=lesson.imageMarks??lesson.image_marks??lesson.marks;
+ if(Array.isArray(old))for(const m of old.slice(0,48)){
+  const match=/^材料图(\d+)$/.exec(String(m?.image??m?.label??'').replace(/[【】\s]/g,''));
+  if(match)ids.push(match[1]);
+ }
+ const frames=[...new Set(ids.map(id=>pictures.get(Number(id))).filter(Boolean))];
+ targets.push(...frames);
+ if(!targets.length)return null;
+ const key='fenbi-study-material',locations=[...new Set(targets)];
+ let visible=false,next=0;
+ function show(on){
+  if(on===visible)return;
+  visible=on;next=0;
+  if(ranges.length&&globalThis.CSS?.highlights&&globalThis.Highlight){
+   const registry=CSS.highlights;
+   if(on&&!registry.has(key))registry.set(key,new Highlight());
+   const layer=registry.get(key);
+   if(layer){
+    for(const range of ranges)on?layer.add(range):layer.delete(range);
+    if(!layer.size)registry.delete(key);
+   }
+  }
+  for(const img of frames)img.toggleAttribute('data-fs-material-focus',on);
+ }
+ return {show,dispose:()=>show(false),locate(){
+  const target=locations[next];next=(next+1)%locations.length;
+  target.scrollIntoView({block:'nearest',inline:'nearest'});
+ }};
+}
 function pictureNotes(images,nodes,marks,isCurrent){
  if(!Array.isArray(marks)||!marks.length)return null;
  const entries=[];
@@ -136,7 +226,7 @@ function pictureNotes(images,nodes,marks,isCurrent){
  });
  for(const item of images){
   const img=nodes.get(item);
-  if(item.formula||!img?.isConnected)continue;
+  if(item.formula||item.label.startsWith('材料')||!img?.isConnected)continue;
   const valid=marks.slice(0,48).filter(m=>{
    if(m?.image!==item.label||!['circle','underline','line','arrow'].includes(m.kind))return false;
    if(!Array.isArray(m.box)||m.box.length!==4||!m.box.every(x=>Number.isFinite(x)&&x>=0&&x<=100))return false;

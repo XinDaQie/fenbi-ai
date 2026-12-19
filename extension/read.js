@@ -404,13 +404,12 @@ function appendTurn(log,{text,answer,askedAt,source,elapsed,citation},remove){
  if(foldPrevious&&previous)previous.open=false;
  log.append(turn);return turn;
 }
-function showEvidence(summary,group,d){
+function showEvidence(summary,group,d,material,images){
  const row=add(summary,'div','','basis');add(row,'strong','材料依据　');renderInline(add(row,'span'),d.basis||'');
- const quote=typeof d.quote==='string'?d.quote.trim():'';
- const targets=materialNodes(group);let target;
- if(quote.length>=3){const norm=s=>s.replace(/\s/g,'');const matches=targets.flatMap(t=>[...t.querySelectorAll('p,tr')].filter(x=>!x.querySelector('p,tr')&&norm(txt(x)).includes(norm(quote))));if(matches.length===1)target=matches[0]}
- if(!target&&Number.isInteger(d.figure)&&d.figure>0)target=targets.flatMap(t=>[...t.querySelectorAll('img')])[d.figure-1];
- if(target)button(row,'定位材料',()=>{target.scrollIntoView({block:'nearest',inline:'nearest'});target.animate([{outline:'3px solid #099886',backgroundColor:'#fee9ac'},{outline:'3px solid transparent',backgroundColor:'transparent'}],{duration:2100})});
+ if(!group)return;
+ const evidence=materialEvidence(materialNodes(group),material,images,imageNodes,d);
+ if(evidence)button(row,'定位材料',evidence.locate).title='依次查看本题使用的材料';
+ return evidence;
 }
 
 function answerKey(value,q){
@@ -622,13 +621,13 @@ function questionKey(stem,group){
 // Compensate only for movement left over after native scroll anchoring.
 // Read and restore within the same task, never after the user has scrolled.
 const scrollRemainder=new WeakMap();
-function holdReadingPosition(card){
+function holdReadingPosition(card,focusCard){
  if(!report||card.getBoundingClientRect().top>=innerHeight)return;
  // Prefer the selected question when it is still visible, including when the
  // previous question's tail occupies the top of the viewport.
- const preferred=report.byNumber.get(report.selected);
+ const preferred=focusCard||report.byNumber.get(report.selected);
  let anchor,top,score=Infinity;
- const candidates=new Set(report.nearby.keys());if(preferred)candidates.add(preferred);
+ const candidates=new Set(focusCard?[]:report.nearby.keys());if(preferred)candidates.add(preferred);
  for(const c of candidates){
   const rect=c.getBoundingClientRect();
   if(!rect.height||rect.bottom<=60||rect.top>=innerHeight)continue;
@@ -663,6 +662,8 @@ function holdReadingPosition(card){
  };
 }
 let paperCache,cacheFrame;
+// A manual selection always wins over late batch results and nearby cache restores.
+const materialSelection=new WeakMap();
 let floatingDemo;
 // Move the live controls and canvas together so playback and camera state survive.
 function floatDemo(state,number,home,content,onChange){
@@ -931,7 +932,19 @@ function mount(card,stem,number){
   live=add(action.shadow,'span','','live');clock=add(live,'small','','elapsed');noteCount=add(live,'small');
  }
  const state={group:groupFor(card),action,parts:[],controller:new AbortController(),stem,show:false,notes:null,id:card.querySelector('[id^="section-solution-"]')?.id};mounted.set(card,state);
- state.dispose=()=>{state.controller.abort();state.dock?.();state.images?.disconnect();state.notes?.dispose();state.figures?.dispose();state.motion?.dispose();panel?.host.remove();for(const part of [action.host,...state.parts])part.remove()};
+ state.dispose=()=>{
+  if(materialSelection.get(state.group)===state)materialSelection.delete(state.group);
+  state.controller.abort();state.dock?.();state.images?.disconnect();state.evidence?.dispose();
+  state.notes?.dispose();state.figures?.dispose();state.motion?.dispose();panel?.host.remove();
+  for(const part of [action.host,...state.parts])part.remove();
+ };
+ function selectMaterial(){
+  if(!state.group||mounted.get(card)!==state)return;
+  const previous=materialSelection.get(state.group);
+  if(previous===state)return;
+  materialSelection.set(state.group,state);
+  if(previous)previous.hide(card);
+ }
  // Watch questions with answers or cache candidates, including shared material.
  function watchImages(){
   if(state.images)return;
@@ -959,7 +972,10 @@ function mount(card,stem,number){
  state.canAnalyze=()=>!checking&&!busy&&!state.done();
  state.canBatch=()=>state.canAnalyze()&&!unmatched&&!readFailed;
  state.batch=(id,web,signal)=>state.canBatch()&&analyze(id,true,web,signal);
- const go=button(action.shadow,'AI 分析',()=>saved?show(!state.show):cached||unmatched?restoreCache():analyze(),'go');
+ const go=button(action.shadow,'AI 分析',()=>{
+  if(saved){if(!state.show)selectMaterial();show(!state.show);return}
+  return cached||unmatched?restoreCache():analyze();
+ },'go');
  const idleLabel=()=>readFailed?'重试缓存':conflict?'旧缓存':cached||unmatched?'查看缓存':'AI 分析';
  state.restoreNearby=()=>{
   if(!saved&&!busy&&!checking&&!state.show&&!readFailed&&(cached||unmatched&&!checkedRecord))restoreCache(false,true);
@@ -1023,7 +1039,7 @@ function mount(card,stem,number){
    contentDigest??=await lessonIdentity(question,images);
    if(write!==revision||paperCache!==session||solutionKey()!==session.path||mounted.get(card)!==state||!state.matches())return;
    const lesson={};
-   for(const key of ['idea','quantity','choices','marks','imageMarks','image_marks','basis','quote','figure','isFigureReasoning','comparison','independentAnswer']){
+   for(const key of ['idea','quantity','choices','marks','imageMarks','image_marks','basis','quote','figure','materialMarks','materialFigures','isFigureReasoning','comparison','independentAnswer']){
     if(saved[key]!==undefined)lesson[key]=saved[key];
    }
    const record=originalRecord?{...originalRecord}:{lesson,meta,turns,scenes:versions.map(v=>v.scene),captions:versions.map(v=>v.caption),sceneModels:versions.map(v=>v.model),sceneTimes:versions.map(v=>v.elapsed)};
@@ -1089,6 +1105,7 @@ function mount(card,stem,number){
  async function restoreCache(confirmMatch=false,nearbyOnly=false){
   if(!(cached||unmatched)||saved)return;
   if(needsRefresh(null,nearbyOnly))return;
+  if(!nearbyOnly)selectMaterial();
   if(busy){if(!nearbyOnly)wantOpen=true;return}
   const session=paperCache,digest=cached||unmatched;
   const valid=()=>paperCache===session&&session.entries[number]===digest&&solutionKey()===session.path&&mounted.get(card)===state&&state.matches();
@@ -1171,14 +1188,34 @@ function mount(card,stem,number){
   live.style.setProperty('--room',Math.max(0,space)+'px');
   go.title=[clock.textContent,noteCount.textContent].filter(Boolean).join(' · ');
  }
- state.hide=()=>show(false);
- state.expand=()=>{if(saved&&!state.show)show(true);else if(cached||unmatched)restoreCache();else if(checking)wantOpen=true};
+ state.hide=focusCard=>{
+  wantOpen=false;
+  const restore=state.show&&focusCard?holdReadingPosition(card,focusCard):null;
+  if(focusCard)state.dock?.();
+  show(false);restore?.();
+ };
+ state.expand=()=>{
+  selectMaterial();
+  if(saved&&!state.show)show(true);else if(cached||unmatched)restoreCache();else if(checking)wantOpen=true;
+ };
  state.syncVisuals=()=>{
   const near=state.show&&report?.nearby?.has(card);
   state.notes?.show(state.show,!!near);state.figures?.show(!!near);
   state.motion?.show((!!state.dock||!!near)&&!state.demoFolded);
  };
- function show(on){if(!panel)return;state.show=on;for(const x of [...state.parts,panel.host])x.style.display=on?'block':'none';state.syncVisuals();go.textContent=go.disabled?'分析中':saved?(on?'收起分析':'查看分析'):idleLabel();go.setAttribute('aria-expanded',String(on))}
+ function show(on){
+  if(!panel)return;
+  if(on&&state.group){
+   if(!materialSelection.has(state.group))selectMaterial();
+   on=materialSelection.get(state.group)===state;
+  }
+  state.show=on;
+  for(const x of [...state.parts,panel.host])x.style.display=on?'block':'none';
+  state.evidence?.show(on&&!state.analysisFolded);
+  state.syncVisuals();
+  go.textContent=go.disabled?'分析中':saved?(on?'收起分析':'查看分析'):idleLabel();
+  go.setAttribute('aria-expanded',String(on));
+ }
  go.setAttribute('aria-expanded','false');
  const str=v=>typeof v==='string'?v.trim():'';
  async function request(payload,status,web,signal,media=images,id){
@@ -1228,8 +1265,10 @@ function mount(card,stem,number){
   add(fold,'strong',math?'解题思路':question.material?'本题分析':'题干分析');
   function expandBody(open){
    body.hidden=!open;fold.setAttribute('aria-expanded',String(open));
+   state.analysisFolded=!open;
+   state.evidence?.show(state.show&&open);
   }
-  if(question.material)showEvidence(body,groupFor(card),d);
+  const evidence=question.material?showEvidence(body,state.group,d,question.material,images):null;
   mathText(body,d.idea);
   modelBadge(head,search.model,'分析模型');
   showComparison(head,body,search.reference,d,question);
@@ -1254,6 +1293,7 @@ function mount(card,stem,number){
   state.notes?.dispose();state.figures?.dispose();
   for(const host of state.parts)host.remove();
   state.parts=parts.map(({anchor,host})=>{anchor.after(host);return host});
+  state.evidence?.dispose();state.evidence=evidence;
   state.notes=notes;state.figures=figures;expandBody(true);
   return {slot,again,clear,problem};
  }
@@ -1314,7 +1354,7 @@ function mount(card,stem,number){
     state.dock?.();
     show(false);
     state.notes?.dispose();state.figures?.dispose();state.motion?.dispose();
-    state.notes=state.figures=state.motion=null;
+    state.evidence?.dispose();state.evidence=state.notes=state.figures=state.motion=null;
     for(const host of state.parts)host.remove();
     state.parts=[];state.promptEditor=null;box.replaceChildren();turns.length=versions.length=0;
     saved=question=meta=sessionAtRender=contentDigest=currentDigest=undefined;
@@ -1507,6 +1547,7 @@ function mount(card,stem,number){
  }
  async function analyze(id,background=false,web,signal){
   if(!state.canAnalyze()||needsRefresh())return;
+  if(!background)selectMaterial();
   const session=paperCache,startedAt=removals;
   ensurePanel();busy=go.disabled=true;report?.updateBatch?.();box.replaceChildren();go.classList.add('wait');go.textContent='分析中';
   let restore;
