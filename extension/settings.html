@@ -28,7 +28,7 @@ main>details>summary small{font-size:12px;overflow-wrap:anywhere}
 #cache dd{margin:0;overflow-wrap:anywhere;user-select:all}#cache dt{color:#567069}
 #cache .webPref{padding-top:0}
 .cacheHead,.cacheFoot{display:flex;align-items:center;justify-content:space-between;border-top:1px solid #e3ebea;margin-top:10px;padding-top:9px;font-size:13px}
-.cacheHead{margin-bottom:6px}
+.cacheHead{margin-bottom:6px}.cacheTip{display:block;line-height:1.6}
 #refreshCache,#clearCache{margin:0;border:0;padding:5px 7px;color:#096d65;font-size:13px}
 #clearCache{color:#a44536;position:absolute;right:0;top:9px}
 .cacheFoot{position:relative;display:block}
@@ -41,7 +41,7 @@ main>details>summary small{font-size:12px;overflow-wrap:anywhere}
 <div class="content">
 <label class="webPref"><input id="cacheEnabled" type="checkbox" disabled>自动保存和恢复分析、追问与演示</label>
 <div class="cacheHead"><strong id="cacheCount">试卷与练习</strong><button id="refreshCache">刷新</button></div>
-<div id="cacheRows" class="paperList"></div>
+<small class="cacheTip">在解析页右侧的「试卷缓存」中搜索、重命名或删除单套缓存。</small>
 <div class="cacheFoot">
 <details id="cacheStorage"><summary>目录与占用</summary>
 <dl><dt>插件目录</dt><dd id="pluginFolder">—</dd><dt>插件大小</dt><dd id="pluginBytes">—</dd><dt>缓存目录</dt><dd id="cacheFolder">—</dd><dt>缓存占用</dt><dd id="cacheBytes">—</dd></dl>

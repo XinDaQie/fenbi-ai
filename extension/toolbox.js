@@ -15,8 +15,9 @@ function mountLiteToolbox(root){
  .kit button{display:flex;align-items:center;flex:none;justify-content:center;width:32px;height:32px;padding:0;white-space:nowrap;border-radius:8px;background:transparent;color:#294554;font:500 13px/1.25 'Microsoft YaHei',sans-serif}
  .kit svg{width:17px;height:17px;flex:none;fill:none;stroke:var(--accent,#167264);stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
  .kit .batchToggle{--accent:#3e6eae}.kit .blocks{--accent:#8061a9}.kit .notes{--accent:#aa642d}.kit .cube{--accent:#137b94}.kit .shape{--accent:#5967bc}
- .kit :is(.cacheToggle,.blocks){position:relative;margin-top:8px}
- .kit :is(.cacheToggle,.blocks):before{content:'';position:absolute;left:4px;right:4px;top:-6px;border-top:1px solid #dce6eb}
+ .kit .settings{--accent:#506b7e}
+ .kit :is(.cacheToggle,.blocks,.settings){position:relative;margin-top:8px}
+ .kit :is(.cacheToggle,.blocks,.settings):before{content:'';position:absolute;left:4px;right:4px;top:-6px;border-top:1px solid #dce6eb}
  .kit button:hover{background:#eff5f6}.kit button:focus-visible{outline:2px solid #328978;outline-offset:-2px}
  .kit button[aria-expanded=true]{color:#0d6155;background:#e2f3ef}.kit .batchToggle[aria-expanded=true]{background:#e8f1fc;color:#245383}
  .kit .running{justify-content:center;font:600 12px/1.2 'Segoe UI',sans-serif;color:#28588b;background:#edf5ff}.kit .running::after{background:#4b86be}
@@ -76,7 +77,8 @@ function mountLiteToolbox(root){
    if(!e.isTrusted)return;
    try{
     const anchor=e.detail?press:null;press=null;
-    const result=await chrome.runtime.sendMessage({action,anchor,width:screen.availWidth,height:screen.availHeight,left:screen.availLeft,top:screen.availTop});
+    const result=await chrome.runtime.sendMessage(action==='openSettings'?{action}:
+     {action,anchor,width:screen.availWidth,height:screen.availHeight,left:screen.availLeft,top:screen.availTop});
     if(!result?.ok)throw Error();
    }catch{alert(`未能打开${name}，请刷新页面后重试。`)}
   };
@@ -86,6 +88,7 @@ function mountLiteToolbox(root){
   launch('立体拼合','blocks','openBlocks','M12 2 3 7v10l9 5 9-5V7L12 2Zm0 20V12l9-5M3 7l9 5');
   launch('六面体','cube','openCube','M8 2h6v6h6v6h-6v6H8v-6H2V8h6zM8 8h6v6H8z');
   launch('方块搭建','shape','openShape','M9 2h6q1 0 1 1v6q0 1-1 1H9q-1 0-1-1V3q0-1 1-1ZM3.5 13h6q1 0 1 1v6q0 1-1 1h-6q-1 0-1-1v-6q0-1 1-1ZM14.5 13h6q1 0 1 1v6q0 1-1 1h-6q-1 0-1-1v-6q0-1 1-1Z');
+  launch('设置','settings','openSettings','M19.6 10.1 21.9 10.4 21.9 13.6 19.6 13.9 18.7 16 20.1 17.9 17.9 20.1 16 18.7 13.9 19.6 13.6 21.9 10.4 21.9 10.1 19.6 8 18.7 6.1 20.1 3.9 17.9 5.3 16 4.4 13.9 2.1 13.6 2.1 10.4 4.4 10.1 5.3 8 3.9 6.1 6.1 3.9 8 5.3 10.1 4.4 10.4 2.1 13.6 2.1 13.9 4.4 16 5.3 17.9 3.9 20.1 6.1 18.7 8ZM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0Z');
  },align(gap){
   const layout=gap>=43?'icons':gap>=27?'slim':'edge';
   if(rail.classList.contains(layout))return;

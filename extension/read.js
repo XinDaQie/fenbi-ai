@@ -71,10 +71,9 @@ nav[data-small]>:not(.compact){display:none}
 .modelList .modelRow[aria-pressed=true],.modelList .modelRow:hover:enabled{background:#edf9f6;border-color:#9ad0c3}
 .modelList .modelRow[aria-pressed=true]{opacity:1;cursor:default}
 .modelList .manageModels{margin-top:6px;background:#e8f5f1;color:#10695b;font-size:13px}
-.panel:has(.cacheList){width:min(395px,calc(100vw - var(--tools-offset,51px) - 10px))}
+.panel:has(.cacheList){width:min(430px,calc(100vw - var(--tools-offset,51px) - 10px))}
 ${studyCache.css}
 .cacheList>small{display:block;color:#607881;font:400 12px/1.7 'Microsoft YaHei',sans-serif}
-.cacheList>button{background:#e8f5f1;color:#10695b;font-size:13px;margin-bottom:7px}
 .refreshNotice{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;width:max-content;max-width:calc(100vw - 28px);padding:10px 14px;pointer-events:auto;background:white;border:1px solid #b6d7d5;box-shadow:0 4px 22px #133a4929;border-radius:12px;font-size:13px}
 .refreshNotice button{flex:none}.refreshNotice .later{color:#4b676a;background:transparent;padding:4px}
 .kit .cacheToggle{--accent:#a16626}
@@ -147,14 +146,14 @@ const inlineCSS=`
 :host(fenbi-study-action) .go{display:inline-flex;align-items:center;justify-content:center;gap:5px;width:94px;height:30px;flex:none;font-size:13px;padding:3px 11px;border-radius:10px;background:linear-gradient(115deg,#087f78,#176e91);box-shadow:inset 0 1px #ffffff36,0 2px 5px #125d811a}
 :host(fenbi-study-action) .go:before{margin:0}
 .live{display:flex;align-items:center;gap:6px;position:absolute;left:100%;padding-left:7px;max-width:var(--room,0px);overflow:hidden;pointer-events:none;contain:layout paint}
-.live .elapsed{min-width:50px}.live small{flex:none}.live:has(.elapsed:empty),.live[data-room="none"],.live[data-room="time"] small:last-child{display:none}
+.live .elapsed{min-width:50px;flex:none}.live:has(.elapsed:empty),.live[data-room="none"]{display:none}
 :host(fenbi-study-action) small{white-space:nowrap;color:#58717e;line-height:18px}
 .elapsed{font:12px/18px 'Segoe UI','Microsoft YaHei',sans-serif;font-variant-numeric:tabular-nums;color:#58717e;white-space:nowrap}.elapsed:empty,:host(fenbi-study-action) small:empty{display:none}
 .go:hover:enabled{filter:brightness(1.08);box-shadow:0 4px 12px #146f9238}
 .go:focus-visible,button:focus-visible{outline:2px solid #187895;outline-offset:2px}
 .summary,article,.brief:not(:empty){background:linear-gradient(115deg,rgba(222,249,244,.78),rgba(238,245,255,.76));border:1px solid #87bfcb60;border-radius:13px;box-shadow:inset 0 1px #fffd,0 4px 14px #1544620a;color:#203e4b}
 .followBar,.demoBar{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px}
-.followBar strong{font-size:14px;margin-right:0}.followBar small{margin-left:auto;color:#657c80}
+.followBar strong{font-size:14px;margin-right:0}
 .compose{align-items:flex-end;background:#fff;border:1px solid #c4d9da;border-radius:12px;padding:9px 10px;transition:border-color .15s,box-shadow .15s}
 .compose:focus-within{border-color:#5caaa4;box-shadow:0 0 0 3px #14877a12}
 .compose>textarea{display:block;min-width:min(120px,100%);field-sizing:content;min-height:3.5em;max-height:12em;overflow-y:auto;resize:none;outline:none;border:0;border-radius:0;background:none;padding:2px 3px;line-height:1.6}
@@ -191,17 +190,24 @@ const inlineCSS=`
 .timeline details[open]>summary::before{background:#087c71;border-color:#087c71;box-shadow:0 0 0 3px #0b827115}
 .timeline summary:after{content:'';width:6px;height:6px;flex:none;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-3px) rotate(45deg);margin-right:4px}
 .timeline details[open]>summary:after{transform:rotate(225deg)}
-.timeline summary time{font:12px/20px 'Segoe UI',sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;color:#637c7d}
+.timeline summary .turnTime,.timeline summary .turnMeta{font:12px/20px 'Segoe UI','Microsoft YaHei',sans-serif;font-variant-numeric:tabular-nums;color:#637c7d}
+.timeline summary .turnTime{white-space:nowrap;flex:none}
+.timeline summary .turnMeta{margin-left:0}
 .timeline summary .ask{flex:1;min-width:0;margin:0;font-size:14px;color:inherit;font-weight:500}
 .timeline details:not([open]) .ask{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 .timeline details[open]>summary,.timeline summary:hover{color:#08695f}.timeline details[open] .ask{font-weight:600}
 .timeline .reply{padding:7px 13px 9px;margin:0 0 10px;border-radius:9px;background:#ffffffcf;overflow-wrap:anywhere}
-.timeline .reply time{display:block;margin-top:6px;font-variant-numeric:tabular-nums;color:#607879}
-@container (max-width:440px){
+@container (max-width:640px){
  .timeline summary{flex-wrap:wrap;gap:4px 8px}
- .timeline summary .ask{flex-basis:100%;order:-1}
- .timeline summary .modelName{max-width:44%}
- .timeline summary:after{margin-left:auto}
+ .timeline summary .ask{flex-basis:100%;order:1}
+ .timeline summary .turnMeta{display:contents}
+ .timeline summary .statsToggle{margin-left:auto}
+ .timeline summary .turnUsage{order:2;flex-basis:100%}
+}
+@container (max-width:330px){
+ .timeline summary{column-gap:4px;padding-inline:0}
+ .timeline summary .removeItem{padding-inline:3px}
+ .timeline summary .modelName{max-width:min(30%,max(44px,100% - 156px))}
 }
 .summary{background:linear-gradient(110deg,#edf9f6,#f8fcfb);border-color:#c6e5dd;border-left:3px solid #158678}
 .summary header{gap:6px 9px}
@@ -216,8 +222,8 @@ const inlineCSS=`
 .demoBody{margin-top:10px;padding-top:9px;border-top:1px solid #dadcf2}
 .demoCaption{font-size:13px;line-height:1.65;color:#49496a;white-space:pre-wrap;overflow-wrap:anywhere}.demoCaption:empty{display:none}
 .versions{display:flex;align-items:center;flex-wrap:wrap;gap:7px 9px;font-size:13px}.versions[hidden]{display:none}
-.versions .demoTime{font:12px/18px 'Segoe UI','Microsoft YaHei',sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;color:#655f88}.demoTime:empty{display:none}
-.versions select{margin-left:auto;max-width:100%;padding:4px 8px;border-radius:7px;background:white;border:1px solid #c9cbe7;color:#464575;font:inherit}
+.versions .demoTime{font:12px/18px 'Segoe UI','Microsoft YaHei',sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;color:#655f88}.demoTime:empty{display:none}
+.versions select{max-width:100%;padding:4px 8px;border-radius:7px;background:white;border:1px solid #c9cbe7;color:#464575;font:inherit}
 .again,.removeItem{flex:none;padding:2px 7px;font-size:12px;border-radius:6px;white-space:nowrap}
 .again{background:#fff;border:1px solid #b5d9d4}.againError{display:block;font-size:13px;overflow-wrap:anywhere}.againError:empty{display:none}
 .removeItem{color:#706262;background:transparent}.removeItem:hover:enabled,.removeItem:focus-visible{color:#a3342e;background:#ffede9}
@@ -237,9 +243,21 @@ const inlineCSS=`
 .demoWindow.large .versions,.demoWindow.large .demoCaption{display:none}
 .demoWindow.large .demoBody{margin:0;padding:0;border:0}
 .floatContent .demoCard{background:none;border:0;margin:0;padding:0;box-shadow:none}
+.followBar .followFloat{margin-left:auto;border:1px solid #bbdcd4;border-radius:7px;white-space:nowrap;color:#0c6a60;background:#fff;font:12px/20px 'Microsoft YaHei',sans-serif;padding:3px 8px}
+.followFloat:before{content:'↗';margin-right:4px}.followFloat[aria-pressed=true]:before{content:'↙'}
+.floatContent:has(>.conversation){background:#f4f9f9}
+.floatContent>.conversation{display:flex;flex-direction:column;height:100%;min-height:0}
+.floatContent .timeline{flex:1;min-height:96px;position:relative;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;margin:0}
+.floatContent .timeline:empty:before{content:'可以对照原题，在下方继续提问。';display:block;color:#69827e;text-align:center;font-size:13px;padding-top:24px}
+.floatContent .compose{flex:none}.floatContent .compose textarea{max-height:min(12em,28dvh)}
 .floatContent .versions{gap:6px}.floatContent .demoCaution{margin:5px 0 0}
 .timeline .locate{font-size:12px;padding:5px 9px;white-space:nowrap;color:#256159;background:#fff;border:1px solid #c4ddd7}.timeline .locate{margin-left:8px}
-.summary header time{margin-left:auto}
+:is(.analysisStats,.demoStats,.turnMeta){display:inline-flex;align-items:center;justify-content:flex-end;gap:6px;margin-left:auto;max-width:100%;text-align:right}
+.analysisStats .statsText{min-width:0;line-height:1.5}
+.analysisStats .restoreNotice{display:block;color:#815d20;font-size:12px}
+.statsToggle{flex:none;background:none;color:#28736d;font-size:12px;padding:2px 4px;white-space:nowrap}
+.statsToggle:hover{background:#e1f2ef}
+.demoStats .statsToggle{color:#59508e}.demoStats .statsToggle:hover{background:#ebe9fb}
 .summary .match{padding:1px 7px;border-radius:6px;white-space:nowrap;font:12px/18px 'Microsoft YaHei',sans-serif;color:#164792;background:#dceaff;font-weight:600;box-shadow:inset 0 0 0 1px #aac9f5}
 .summary .match:is(.diff,.unknown){box-shadow:none}.summary .match.diff{color:#924510;background:#ffebd0}.summary .match.unknown{color:#54646c;background:#e8eef1}
 .summary .difference{margin-top:9px;padding:6px 10px;border-left:2px solid #db9441;background:#fffbf3;color:#714722;font-size:13px;border-radius:0 6px 6px 0}
@@ -250,7 +268,6 @@ const inlineCSS=`
 .modelSource .modelName{max-width:36ch;min-width:0;color:inherit;background:none;border:0;padding:0 8px;line-height:21px}
 .demoCard .modelSource{border-color:#d0d0ee;color:#403d76}
 .demoCard .modelRole{background:#e5e4fc;color:#54499f}
-.floatContent .modelSource{margin-right:auto}
 .summary strong,article strong,.review summary b{color:#086876}
 article{background:#f4f9f9;border-color:#d4e6e6}textarea{background:#ffffffbf;border-color:#accdd9}
 .reason,.marginNote{padding:5px 10px;border-radius:2px 8px 8px 2px;border-left:2px solid #64b6ba;background:linear-gradient(100deg,#e4f6f5bb,#edf4fc75);color:#314e5e}
@@ -388,8 +405,6 @@ function getMaterial(group,images){
   return {part:i+1,paragraphs:text.split(/\n+/).map(x=>x.trim()).filter(Boolean).map((text,j)=>({n:j+1,text}))};
  });
 }
-function mediaCount(images){const formulas=images.filter(x=>x.formula).length;return `${images.length-formulas} 张图 · ${formulas} 个公式`}
-function uploadInfo(images){return '已发送 '+mediaCount(images)}
 let foldPrevious=true,foldRevision=0;
 chrome.storage.local.get('foldPrevious').then(v=>{
  if(!foldRevision)foldPrevious=v.foldPrevious!==false;
@@ -397,16 +412,21 @@ chrome.storage.local.get('foldPrevious').then(v=>{
 chrome.storage.onChanged.addListener((changes,area)=>{
  if(area==='local'&&changes.foldPrevious){foldRevision++;foldPrevious=changes.foldPrevious.newValue!==false}
 });
-function appendTurn(log,{text,answer,askedAt,source,elapsed,citation},remove){
+function appendTurn(log,{text,answer,askedAt,source,elapsed,citation},remove,card){
  const turn=document.createElement('details'),summary=add(turn,'summary');turn.open=true;
- mathText(summary,text,'ask');
- const when=add(summary,'time',askedAt.toTimeString().slice(0,5));
+ const when=add(summary,'time',askedAt.toTimeString().slice(0,5),'turnTime');
  when.dateTime=askedAt.toISOString();when.title=askedAt.toLocaleString('zh-CN');
+ mathText(summary,text,'ask');
+ const meta=add(summary,'span','','turnMeta'),usage=add(meta,'span','','turnUsage');
+ // Older turns stored a combined upload summary and duration in elapsed.
+ const seconds=source?.time||/(\d+(?:\.\d+)?\s*秒)\s*$/.exec(elapsed||'')?.[1];
+ studyTokens.show(usage,seconds?'耗时 '+seconds:'',source?.usage);
+ statsControls(meta,usage,card,turn);
  modelBadge(summary,source?.model);
  if(remove)button(summary,'删除',()=>remove(turn),'removeItem').setAttribute('aria-label','删除这条追问和回答');
  const reply=add(turn,'div','','reply');
  if(citation)add(reply,'p',citation,'basis');
- mathText(reply,answer);addSources(reply,source);add(reply,'time',elapsed);
+ mathText(reply,answer);addSources(reply,source);
  // Only a successful answer folds the immediately preceding turn in this conversation.
  const previous=log.lastElementChild;
  if(foldPrevious&&previous)previous.open=false;
@@ -670,39 +690,105 @@ function holdReadingPosition(card,focusCard){
  };
 }
 let paperCache,cacheFrame;
+// Reuse the existing preference for analysis, demo and follow-up details.
+let statsFolded=false,statsChanged=false;
+function syncStats(group){
+ const {details,toggle}=group;
+ details.hidden=statsFolded;
+ toggle.textContent=statsFolded?'展开详情':'收起详情';
+ toggle.setAttribute('aria-expanded',String(!statsFolded));
+}
+function setStatsFolded(value){
+ statsChanged=true;
+ if(statsFolded===value)return;
+ statsFolded=value;
+ for(const state of mounted.values()){
+  if(state.statsGroup)syncStats(state.statsGroup);
+  state.requestStats?.forEach(syncStats);
+ }
+}
+chrome.storage.local.get('analysisStatsFolded').then(pref=>{
+ if(!statsChanged)setStatsFolded(pref.analysisStatsFolded===true);
+}).catch(()=>{});
+chrome.storage.onChanged.addListener((changes,area)=>{
+ if(area==='local'&&changes.analysisStatsFolded)setStatsFolded(changes.analysisStatsFolded.newValue===true);
+});
+function statsControls(group,details,card,owner){
+ const toggle=button(group,'',async()=>{
+  const restore=holdReadingPosition(card,card);
+  setStatsFolded(!statsFolded);restore?.();
+  try{await chrome.storage.local.set({analysisStatsFolded:statsFolded})}
+  catch(e){if(!needsRefresh(e))toggle.title='未能保存偏好，本次切换仅在当前页面生效。'}
+ },'statsToggle');
+ toggle.title='一起展开或收起所有题目的分析、演示和追问详情';
+ const controls={details,toggle};
+ if(owner){
+  const state=mounted.get(card);
+  (state.requestStats??=new Map()).set(owner,controls);
+ }
+ syncStats(controls);
+ return controls;
+}
+function analysisStats(parent,card,restored,images,time,usage,byNumber=false){
+ const group=add(parent,'span','','analysisStats'),details=add(group,'span','','statsText');
+ const label=add(details,'time');
+ if(byNumber)add(details,'small','已按试卷和题号恢复，内容未完全核对。','restoreNotice');
+ const pictures=images.length&&'识别到 '+images.length+' 张图';
+ const duration=time&&'分析用时 '+time;
+ function updateCache(status){
+  if(controls.status===status)return;
+  controls.status=status;
+  studyTokens.show(label,[status,pictures,duration].filter(Boolean).join(' · '),usage);
+  const help=[];
+  if(status==='本题已缓存')help.push(restored?'这次直接读取了本机保存的分析，没有再次调用 AI。':'分析已保存在这台电脑上，下次打开本题可以直接查看。');
+  if(pictures)help.push('追问或生成演示时会再次发送这些图片。');
+  help.push('Token 是 AI 处理内容的计量单位。这里显示的是生成这份分析时的用量。');
+  label.title=[...help,label.title].filter(Boolean).join('\n');
+ }
+ const controls=statsControls(group,details,card);
+ controls.updateCache=updateCache;
+ updateCache(restored?'本题已缓存':'正在缓存');
+ return controls;
+}
 // A manual selection always wins over late batch results and nearby cache restores.
 const materialSelection=new WeakMap();
-let floatingDemo;
+let floatingCard;
 // Move the entire live card, including its nested shadow roots. The destination
 // owns its styles and animation clock, while the original tab owns the data.
-function floatDemo(state,number,home,content,onChange){
- if(!state.motion||state.dock)return;
- floatingDemo?.();
+function floatCard(state,number,home,content,onChange,kind='演示'){
+ const follow=kind==='追问',key=follow?'dockFollow':'dock';
+ if((!follow&&!state.motion)||state[key])return;
+ floatingCard?.();
  const {host,shadow}=root('fenbi-study-float');
  const pane=add(shadow,'div','','demoWindow'),bar=add(pane,'div','','floatTitle');
- const title='第 '+number+' 题 · 演示';
+ const title='第 '+number+' 题 · '+kind;
  pane.setAttribute('role','region');pane.setAttribute('aria-label',title);
  const label=add(bar,'strong',title);
  const retry=button(bar,'独立窗口',openPopup);
  retry.title='若被拦截，请允许本站弹出窗口后重试';retry.hidden=true;
- let large=false;
- const expand=button(bar,'大画面',()=>{
-  large=!large;
-  if(large&&state.demoFolded)onChange(true);
-  pane.classList.toggle('large',large);
-  expand.setAttribute('aria-pressed',String(large));
-  expand.textContent=large?'还原布局':'大画面';
-  stage.scrollTop=0;fit();
- });
- expand.setAttribute('aria-pressed','false');
- expand.title='收起版本和说明，为动画留出更多空间';
+ if(!follow){
+  let large=false;
+  const expand=button(bar,'大画面',()=>{
+   large=!large;
+   if(large&&state.demoFolded)onChange(true);
+   pane.classList.toggle('large',large);
+   expand.setAttribute('aria-pressed',String(large));
+   expand.textContent=large?'还原布局':'大画面';
+   stage.scrollTop=0;fit();
+  });
+  expand.setAttribute('aria-pressed','false');
+  expand.title='收起版本和说明，为动画留出更多空间';
+ }
  button(bar,'定位题目',()=>{window.focus?.();state.stem.scrollIntoView({block:'center'})});
  button(bar,'放回题内',dock);
  const stage=add(pane,'div','','floatContent');
  let desktop,observer,inline=false,x,y,drag,resizeFrame=0;
- state.dock=floatingDemo=dock;
+ state[key]=floatingCard=dock;
  window.addEventListener('pagehide',dock);
- const width=620,height=720;
+ // Screen work area uses CSS pixels and already excludes the taskbar.
+ const screen=window.screen;
+ const width=Math.min(follow?560:620,Math.max(280,screen?.availWidth?screen.availWidth-32:innerWidth));
+ const height=Math.min(follow?600:720,Math.max(240,screen?.availHeight?screen.availHeight-96:innerHeight));
  // Request the window during the click, before the browser consumes user activation.
  try{
   if(window.documentPictureInPicture?.requestWindow){
@@ -710,7 +796,7 @@ function floatDemo(state,number,home,content,onChange){
   }else openPopup();
  }catch{openPopup()}
  function openPopup(){
-  if(state.dock!==dock||desktop)return;
+  if(state[key]!==dock||desktop)return;
   let win;
   try{
    win=window.open?.('about:blank','_blank','popup=yes,resizable=yes,width='+width+',height='+height);
@@ -719,7 +805,7 @@ function floatDemo(state,number,home,content,onChange){
   if(win)attachDesktop(win);else showInline();
  }
  function attachDesktop(win){
-  if(state.dock!==dock){win.close();return}
+  if(state[key]!==dock){win.close();return}
   try{
    if(win.closed)throw Error();
    const doc=win.document;
@@ -757,9 +843,9 @@ function floatDemo(state,number,home,content,onChange){
   observer.observe(stage);observer.observe(content);fit();
  }
  function showInline(){
-  if(inline||state.dock!==dock)return;
+  if(inline||state[key]!==dock)return;
   inline=true;shadow.append(pane);pane.classList.remove('desktop');
-  label.textContent='第 '+number+' 题 · 页内小窗';retry.hidden=!window.open;
+  label.textContent=title+' · 页内小窗';retry.hidden=!window.open;
   bar.title='拖动标题栏移动，拖动右下角调整大小';
   bar.tabIndex=0;bar.setAttribute('aria-label',title+'，用方向键移动小窗');
   document.body.append(host);
@@ -769,7 +855,7 @@ function floatDemo(state,number,home,content,onChange){
   mountWindow();
  }
  function scheduleFit(){
-  if(!resizeFrame&&state.dock===dock)resizeFrame=(desktop||window).requestAnimationFrame(()=>{
+  if(!resizeFrame&&state[key]===dock)resizeFrame=(desktop||window).requestAnimationFrame(()=>{
    resizeFrame=0;fit();
   });
  }
@@ -779,8 +865,8 @@ function floatDemo(state,number,home,content,onChange){
   resizeFrame=0;
  }
  function fit(){
-  if(state.dock!==dock)return;
-  const canvasHeight=state.motion?.canvasHeight;
+  if(state[key]!==dock)return;
+  const canvasHeight=!follow&&state.motion?.canvasHeight;
   if(canvasHeight&&stage.clientHeight){
    // Keep a usable canvas even when a long explanation needs scrolling.
    const floor=Math.min(320,Math.max(200,Math.round(stage.clientHeight*.48)));
@@ -811,11 +897,11 @@ function floatDemo(state,number,home,content,onChange){
   };
  }
  function dock(){
-  if(state.dock!==dock)return;
+  if(state[key]!==dock)return;
   stopResizing();
   window.removeEventListener('pagehide',dock);
   desktop?.removeEventListener('pagehide',dock);
-  state.dock=floatingDemo=null;
+  state[key]=floatingCard=null;
   home.append(content);host.remove();onChange(false);state.syncVisuals();
   if(desktop&&!desktop.closed)desktop.close();
  }
@@ -924,8 +1010,8 @@ async function lessonIdentity(question,images,textOnly=false){
  }
  return cacheDigest(JSON.stringify(content));
 }
-function cacheSource({web,searched,sources,time,model}){
- return {web,searched,sources,time,model};
+function cacheSource({web,searched,sources,time,model,usage}){
+ return {web,searched,sources,time,model,usage};
 }
 function modelBadge(parent,name,role){
  if(role){
@@ -947,11 +1033,13 @@ function cachedDemoText(record,index){
   const suffix=/(?:^| · )(\d+\.\d 秒)$/.exec(caption);
   if(suffix){elapsed=suffix[1];caption=caption.slice(0,suffix.index)}
  }
- return {caption,elapsed};
+ // A missing entry in an older version becomes null when the array is saved.
+ return {caption,elapsed,usage:record.sceneUsage?.[index]??undefined};
 }
-function demoTimeLabel(picker){
- const label=add(picker,'time','','demoTime');
- return elapsed=>{label.textContent=elapsed?'生成耗时 '+elapsed:''};
+function demoTimeLabel(picker,card){
+ const group=add(picker,'span','','demoStats'),label=add(group,'time','','demoTime');
+ statsControls(group,label,card,picker);
+ return (elapsed,usage)=>studyTokens.show(label,elapsed?'生成耗时 '+elapsed:'',usage);
 }
 // Build the editor only when opened. A paper may contain hundreds of questions.
 function createPromptEditor(box){
@@ -1031,9 +1119,10 @@ function waitForCacheCheck(session,number){
  });
 }
 function loadPaper(path,generation={}){
- const session=paperCache={path,entries:{},error:'',generation};
+ const knownId=paperCache?.path===path?paperCache.id:undefined;
+ const session=paperCache={path,entries:{},error:'',generation,id:knownId};
  session.ready=studyCache.send('cacheIndex',{path}).then(({entries,disabled,id})=>{
-  session.disabled=disabled;session.entries=entries||{};session.id=id;
+  session.disabled=disabled;session.entries=entries||{};session.id=id||knownId;
   session.first=Number(Object.keys(session.entries)[0]);
  }).catch(e=>{
   session.indexFailed=true;session.error=e.message;
@@ -1044,6 +1133,7 @@ function loadPaper(path,generation={}){
 chrome.storage.onChanged.addListener((changes,area)=>{
  if(area!=='local'||!paperCache||!report)return;
  const removed=changes.cacheRemoved?.newValue;
+ if(removed||changes.cacheRenamed||changes.analysisCache)report.cachePanel?.schedule();
  if(!changes.analysisCache&&(!removed||removed.id&&paperCache.id&&removed.id!==paperCache.id))return;
  if(report.path!==solutionKey())return;
  if(removed?.number&&paperCache.id===removed.id){
@@ -1058,17 +1148,17 @@ chrome.storage.onChanged.addListener((changes,area)=>{
 });
 function mount(card,stem,number){
  const action=root('fenbi-study-action');placeAction(card,action.host);
- let panel,box,live,clock,noteCount;
+ let panel,box,live,clock,followField;
  function ensurePanel(){
   if(panel)return;
   panel=state.panel=root('fenbi-study-panel');panel.host.style.display='none';
   box=add(panel.shadow,'article');card.querySelector('.question-choice-container').after(panel.host);
-  live=add(action.shadow,'span','','live');clock=add(live,'small','','elapsed');noteCount=add(live,'small');
+  live=add(action.shadow,'span','','live');clock=add(live,'small','','elapsed');
  }
  const state={group:groupFor(card),action,parts:[],controller:new AbortController(),stem,show:false,notes:null,id:card.querySelector('[id^="section-solution-"]')?.id};mounted.set(card,state);
  state.dispose=()=>{
   if(materialSelection.get(state.group)===state)materialSelection.delete(state.group);
-  state.controller.abort();state.dock?.();state.images?.disconnect();state.evidence?.dispose();
+  state.controller.abort();state.dock?.();state.dockFollow?.();state.images?.disconnect();state.evidence?.dispose();
   state.notes?.dispose();state.figures?.dispose();state.motion?.dispose();panel?.host.remove();
   for(const part of [action.host,...state.parts])part.remove();
  };
@@ -1095,11 +1185,12 @@ function mount(card,stem,number){
  let storedDigest='',recordVersion='',clearing=false,pendingSave=Promise.resolve(),revision=0,removals=0,saving=0;
  state.needsLeaveWarning=()=>saving||clearing||go.classList.contains('wait')||
   (saved&&(busy||!storedDigest||paperCache?.disabled||box.querySelector('.cacheWarning')||
-   box.querySelector('.compose textarea')?.value.trim()||state.promptEditor?.dirty()));
+   followField?.value.trim()||state.promptEditor?.dirty()));
  state.forgetAnswer=key=>{
   if(String(number)!==key)return;
   revision++;removals++;
   storedDigest=recordVersion=cached=unmatched='';sessionAtRender=null;
+  state.statsGroup?.updateCache('本题缓存已删除');
   readFailed=conflict=checkedRecord=false;
   if(!saved&&!busy)go.textContent='AI 分析';
  };
@@ -1118,6 +1209,18 @@ function mount(card,stem,number){
   if(!saved&&!busy&&!checking&&!state.show&&!readFailed&&(cached||unmatched&&!checkedRecord))return restoreCache(false,true,stillNear);
  };
  state.checkCache=async session=>{
+  if(state.statsGroup){
+   // Deleting the paper invalidates the saved version for every open answer.
+   if(sessionAtRender&&sessionAtRender.generation!==session.generation)state.forgetAnswer(String(number));
+   else if(!saving){
+    const details=state.statsGroup;
+    session.ready.then(()=>{
+     if(session!==paperCache||state.statsGroup!==details||saving)return;
+     if(details.status==='自动缓存已关闭'&&!session.disabled)details.updateCache('本题未缓存');
+     else if(details.status==='本题未缓存'&&session.disabled)details.updateCache('自动缓存已关闭');
+    });
+   }
+  }
   if(saved||busy)return;
   cached=unmatched=recordVersion='';readFailed=conflict=checkedRecord=false;checking=go.disabled=true;
   try{
@@ -1166,9 +1269,17 @@ function mount(card,stem,number){
  function persist(originalRecord){
   if(clearing)return;
   // Each write must use the version returned by the previous write from this card.
-  const write=++revision,session=paperCache;
+  const write=++revision,session=paperCache,details=state.statsGroup;
   saving++;
-  return pendingSave=pendingSave.then(()=>saveRecord(session,write,originalRecord)).finally(()=>{saving--});
+  return pendingSave=pendingSave.then(()=>saveRecord(session,write,originalRecord)).then(ok=>{
+   if(details&&details===state.statsGroup&&write===revision){
+    if(sessionAtRender?.generation!==paperCache?.generation)details.updateCache('本题未缓存');
+    else if(ok)details.updateCache('本题已缓存');
+    else if(session?.disabled||paperCache?.disabled)details.updateCache('自动缓存已关闭');
+    else details.updateCache(storedDigest?'最新内容未缓存':'本题未缓存');
+   }
+   return ok;
+  }).finally(()=>{saving--});
  }
  async function saveRecord(session,write,originalRecord){
   if(write!==revision||!session||session!==paperCache||session.disabled||session.path!==solutionKey()||mounted.get(card)!==state||!state.matches())return;
@@ -1182,7 +1293,8 @@ function mount(card,stem,number){
    for(const key of ['idea','quantity','choices','marks','imageMarks','image_marks','basis','quote','figure','materialMarks','materialFigures','isFigureReasoning','comparison','independentAnswer']){
     if(saved[key]!==undefined)lesson[key]=saved[key];
    }
-   const record=originalRecord?{...originalRecord}:{lesson,meta,turns,scenes:versions.map(v=>v.scene),captions:versions.map(v=>v.caption),sceneModels:versions.map(v=>v.model),sceneTimes:versions.map(v=>v.elapsed)};
+   const record=originalRecord?{...originalRecord}:{lesson,meta,turns,scenes:versions.map(v=>v.scene),captions:versions.map(v=>v.caption),
+    sceneModels:versions.map(v=>v.model),sceneTimes:versions.map(v=>v.elapsed),sceneUsage:versions.map(v=>v.usage)};
    record.contentDigest=contentDigest;
    record.textDigest=await lessonIdentity(question,images,true);
    record.pixelsKnown=images.every(img=>img.src.startsWith('data:'));
@@ -1193,7 +1305,7 @@ function mount(card,stem,number){
    const result=await studyCache.send('cacheWrite',{path:session.path,title:paperTitle(),number,digest,record,ifVersion:recordVersion});
    if(result.ok&&sessionAtRender?.generation===session.generation){
     recordVersion=result.version||'';storedDigest=session.entries[number]=digest;session.id=result.id;
-    session.error='';box.querySelector('.cacheWarning')?.remove();return true;
+    session.error='';box.querySelector('.cacheWarning')?.remove();report?.cachePanel?.schedule();return true;
    }
   }catch(e){
    session.error=e.message;
@@ -1207,6 +1319,7 @@ function mount(card,stem,number){
   const d=record.lesson;
   add(box,'strong','第 '+number+' 题 · 缓存分析');
   modelBadge(box,record.meta?.model,'分析模型');
+  state.statsGroup=analysisStats(box,card,true,[],record.meta?.time,record.meta?.usage);
   add(box,changed?'p':'small',reason,changed?'err':'');
   if(d.basis)mathText(box,d.basis);
   mathText(box,d.idea);addSources(box,record.meta);
@@ -1214,13 +1327,13 @@ function mount(card,stem,number){
    if(info?.why)mathText(box,[key,info.verdict,info.why].filter(Boolean).join(' · '));
   }
   const log=add(box,'div','','timeline');
-  for(const turn of record.turns||[])appendTurn(log,{...turn,askedAt:new Date(turn.askedAt)});
+  for(const turn of record.turns||[])appendTurn(log,{...turn,askedAt:new Date(turn.askedAt)},null,card);
   if(record.scenes?.length){
    const home=add(box,'div'),body=add(home,'div','','demoCard'),picker=add(body,'div','','versions');
    add(picker,'strong','缓存演示');
-   const setModel=modelBadge(picker,null,'演示模型'),setTime=demoTimeLabel(picker);
+   const setModel=modelBadge(picker,null,'演示模型');
    const back=button(home,'演示已在小窗 · 放回题内',()=>state.dock?.(),'returnDemo');back.hidden=true;
-   const detach=button(picker,'小窗',()=>floatDemo(state,number,home,body,on=>{
+   const detach=button(picker,'小窗',()=>floatCard(state,number,home,body,on=>{
     back.hidden=!on;detach.hidden=on;
    }),'floatAction');detach.disabled=true;
    add(body,'small','旧缓存 · 题目待核对，模型可能生成有误。','demoCaution');
@@ -1228,12 +1341,13 @@ function mount(card,stem,number){
    const open=i=>{
     try{
      const scene=record.scenes[i],next=mountStudyMotion(stage,scene,null,true,scene.still===true);
-     const {caption,elapsed}=cachedDemoText(record,i);
-     description.textContent=caption;setTime(elapsed);
+     const {caption,elapsed,usage}=cachedDemoText(record,i);
+     description.textContent=caption;setTime(elapsed,usage);
      state.motion?.dispose();state.motion=next;detach.disabled=false;setModel(record.sceneModels?.[i]);state.syncVisuals();
     }catch{add(stage,'small','本版没有可绘制的内容。')}
    };
    if(record.scenes.length>1)record.scenes.forEach((_,i)=>button(picker,'第 '+(i+1)+' 版',()=>open(i)));
+   const setTime=demoTimeLabel(picker,card);
    open(record.scenes.length-1);
   }
   button(box,'关闭',()=>show(false));
@@ -1250,7 +1364,7 @@ function mount(card,stem,number){
   const session=paperCache,digest=cached||unmatched;
   const valid=()=>paperCache===session&&session.entries[number]===digest&&solutionKey()===session.path&&mounted.get(card)===state&&(wantOpen||stillNear())&&state.matches();
   state.dock?.();state.motion?.dispose();state.motion=null;
-  busy=go.disabled=true;go.textContent='读取中';ensurePanel();box.replaceChildren();
+  busy=go.disabled=true;go.textContent='读取中';ensurePanel();state.requestStats?.clear();box.replaceChildren();
   let restore,display=false;
   try{
    const {record,version}=await studyCache.send('cacheRead',{path:session.path,number,digest});
@@ -1324,14 +1438,13 @@ function mount(card,stem,number){
   const rect=edge.getBoundingClientRect();
   const end=edge.matches('.title-right')&&rect.width?rect.left:card.getBoundingClientRect().right;
   const space=end-action.host.getBoundingClientRect().right-8;
-  live.dataset.room=space>=180?'full':space>=64?'time':'none';
+  live.dataset.room=space>=64?'time':'none';
   live.style.setProperty('--room',Math.max(0,space)+'px');
-  go.title=[clock.textContent,noteCount.textContent].filter(Boolean).join(' · ');
  }
  state.hide=focusCard=>{
   wantOpen=false;
   const restore=state.show&&focusCard?holdReadingPosition(card,focusCard):null;
-  if(focusCard)state.dock?.();
+  if(focusCard){state.dock?.();state.dockFollow?.()}
   show(false);restore?.();
  };
  state.expand=()=>{
@@ -1374,13 +1487,13 @@ function mount(card,stem,number){
    const message={action:'analyze',web,profile,question:reference?{...payload,fenbiReference:reference}:payload,...(media.length?{images:media}:{})};
    const result=await batchRequest(message,signal?AbortSignal.any([signal,state.controller.signal]):state.controller.signal);
    if(mounted.get(card)!==state||stable(stem)!==original||groupFor(card)!==state.group||!state.matches())throw Error('题目已切换，请刷新页面。');
-   if(result?.error)throw Error(result.error+(!web&&media.length&&/^HTTP (400|415|422)/.test(result.error)?' 请确认模型和接口支持图片输入。':''));
+   if(result?.error)throw studyTokens.error(result.error+(!web&&media.length&&/^HTTP (400|415|422)/.test(result.error)?' 请确认模型和接口支持图片输入。':''),result.usage);
    if(!globalThis.katex&&/\$|\\[\[(]/.test(JSON.stringify([result?.lesson,payload.followup]))){
     // Load the packaged renderer only when an answer may contain formulas.
     try{await (mathModule??=import(chrome.runtime.getURL('vendor/katex.min.js')))}
     catch(e){mathModule=null;needsRefresh(e,true)}
    }
-   return {reference,data:result?.lesson,model:str(result?.model),time:elapsed(),web:web&&!payload.skipDiagramSearch,searched:result?.searched,sources:result?.sources};
+   return {reference,data:result?.lesson,model:str(result?.model),usage:result?.usage,time:elapsed(),web:web&&!payload.skipDiagramSearch,searched:result?.searched,sources:result?.sources};
   }catch(e){
    if(needsRefresh(e))throw Error(studyCache.refreshMessage);
    throw e;
@@ -1390,9 +1503,9 @@ function mount(card,stem,number){
   const math=question.quantity||d?.quantity===true;
   if(math)question.quantity=true;
   const answers=question.options.map(o=>d?.choices?.[o[0]]);
-  if(!str(d?.idea))throw Error("未收到题干分析，请重试。");
-  if(!math&&answers.some(x=>!str(x?.why)||!str(x?.verdict)))throw Error('模型未完整解释所有选项，请重试。');
-  if(question.material&&!str(d.basis))throw Error('模型未给出本题的材料依据，请重试。');
+  if(!str(d?.idea))throw studyTokens.error("未收到题干分析，请重试。",search.usage);
+  if(!math&&answers.some(x=>!str(x?.why)||!str(x?.verdict)))throw studyTokens.error('模型未完整解释所有选项，请重试。',search.usage);
+  if(question.material&&!str(d.basis))throw studyTokens.error('模型未给出本题的材料依据，请重试。',search.usage);
   // Prepare the replacement off the page. A failed retry keeps the old answer intact.
   const parts=[];
   function insert(anchor){
@@ -1412,8 +1525,8 @@ function mount(card,stem,number){
   mathText(body,d.idea);
   modelBadge(head,search.model,'分析模型');
   showComparison(head,body,search.reference,d,question);
-  add(head,'time',[(record?'本地缓存':uploadInfo(images)),time&&'分析耗时 '+time].filter(Boolean).join(' · '));addSources(body,search);
-  if(search.byNumber)add(head,'small','已按试卷和题号恢复，内容未完全核对。');
+  const statsGroup=analysisStats(head,card,!!record,images,time,search.usage,search.byNumber);
+  addSources(body,search);
   const again=button(head,'重新分析',redo,'again');
   again.title='重新分析本题，保留追问和演示';
   const clear=button(head,'清空分析',clearLesson,'removeItem');
@@ -1434,7 +1547,7 @@ function mount(card,stem,number){
   for(const host of state.parts)host.remove();
   state.parts=parts.map(({anchor,host})=>{anchor.after(host);return host});
   state.evidence?.dispose();state.evidence=evidence;
-  state.notes=notes;state.figures=figures;expandBody(true);
+  state.statsGroup=statsGroup;state.notes=notes;state.figures=figures;expandBody(true);
   return {slot,again,clear,problem};
  }
  function render(d,time,search,record){
@@ -1454,15 +1567,25 @@ function mount(card,stem,number){
   const pop=button(tools,'小窗',openWindow,'demoLink');pop.hidden=true;
   const demoStatus=add(bar,'div','','status');demoStatus.setAttribute('role','status');
   const promptBox=add(box,'div','','promptBox');promptBox.id='demoPromptBox';promptBox.hidden=true;
-  const mediaLabel=add(followBar,'small');
-  function syncMedia(){
-   mediaLabel.hidden=!images.length;
-   mediaLabel.textContent=images.length?'每次发送 '+mediaCount(images):'';
-  }
-  syncMedia();
-  const log=add(box,'div','','timeline');log.setAttribute('aria-live','polite');
-  const compose=add(box,'div','','compose'),field=add(compose,'textarea');
+  const conversation=add(box,'div','','conversation');
+  const log=add(conversation,'div','','timeline');log.setAttribute('aria-live','polite');
+  const compose=add(conversation,'div','','compose'),field=add(compose,'textarea');
+  followField=field;
   field.rows=2;field.maxLength=1000;field.placeholder='围绕本题继续提问…';field.setAttribute('aria-label','追问');
+  const followFloat=button(followBar,'追问小窗',()=>{
+   if(state.dockFollow){state.dockFollow();return}
+   floatCard(state,number,box,conversation,on=>{
+    followFloat.textContent=on?'放回追问':'追问小窗';
+    followFloat.title=on?'将追问放回题内':'在独立窗口查看对话和继续追问';
+    followFloat.setAttribute('aria-pressed',String(on));
+    if(on){
+     log.scrollTop=log.lastElementChild?.offsetTop||0;
+     if(!field.disabled)field.focus({preventScroll:true});
+    }
+   },'追问');
+  },'followFloat');
+  followFloat.title='在独立窗口查看对话和继续追问';
+  followFloat.setAttribute('aria-pressed','false');
   const status=add(compose,'div','','status');status.setAttribute('role','status');
   const send=button(compose,'发送',ask,'go');
   promptBox.onkeydown=e=>{
@@ -1491,12 +1614,12 @@ function mount(card,stem,number){
      delete session.entries[number];
     }
     state.controller.signal.throwIfAborted();
-    state.dock?.();
+    state.dock?.();state.dockFollow?.();followField=null;
     show(false);
     state.notes?.dispose();state.figures?.dispose();state.motion?.dispose();
     state.evidence?.dispose();state.evidence=state.notes=state.figures=state.motion=null;
     for(const host of state.parts)host.remove();
-    state.parts=[];state.promptEditor=null;box.replaceChildren();turns.length=versions.length=0;
+    state.parts=[];state.statsGroup=state.promptEditor=null;state.requestStats?.clear();box.replaceChildren();turns.length=versions.length=0;
     saved=question=meta=sessionAtRender=contentDigest=currentDigest=undefined;
     images=[];aliases=[];cached=unmatched=storedDigest=recordVersion='';readFailed=conflict=checkedRecord=false;
    }catch(e){
@@ -1517,7 +1640,6 @@ function mount(card,stem,number){
     view.again.disabled=view.clear.disabled=true;
     view.slot.append(home);
     question=payload;images=media;saved=result.data;meta=cacheSource(result);
-    syncMedia();
     contentDigest=undefined;sessionAtRender=startedAt===removals?session:null;
     show(state.show);restore?.();await persist();
    }catch(e){
@@ -1529,21 +1651,23 @@ function mount(card,stem,number){
   }
   function showTurn(turn){
    turns.push(turn);
-   appendTurn(log,{...turn,askedAt:new Date(turn.askedAt)},row=>{
+   const entry=appendTurn(log,{...turn,askedAt:new Date(turn.askedAt)},row=>{
     const index=turns.indexOf(turn);
     if(busy||index<0||needsRefresh()||!confirm('删除这条追问和对应回答？'))return;
-    turns.splice(index,1);row.remove();persist();
-   });
+    turns.splice(index,1);state.requestStats.delete(row);row.remove();persist();
+   },card);
+   if(state.dockFollow)log.scrollTop=entry.offsetTop;
   }
   let current=-1;
   const picker=add(body,'div','','versions');
   const foldDemo=button(picker,'',()=>expandDemo(state.demoFolded),'demoFold');
   add(foldDemo,'strong','题目演示');
-  const setModel=modelBadge(picker,null,'演示模型'),setTime=demoTimeLabel(picker);
+  const setModel=modelBadge(picker,null,'演示模型');
   const select=add(picker,'select');select.setAttribute('aria-label','切换演示版本');
   const detach=button(picker,'小窗',openWindow,'floatAction');
   detach.title=pop.title='把整个演示框移到独立窗口，可拖动和调整大小';
   const remove=button(picker,'删除此版',removeVersion,'removeItem');
+  const setTime=demoTimeLabel(picker,card);
   const stage=add(body,'div','','demoBody');
   const description=add(stage,'div','','demoCaption');
   const caution=add(stage,'small','模型可能生成有误，请结合原题核对。','demoCaution');caution.hidden=true;
@@ -1553,7 +1677,7 @@ function mount(card,stem,number){
    state.syncVisuals();
   }
   function openWindow(){
-   floatDemo(state,number,home,body,on=>{
+   floatCard(state,number,home,body,on=>{
     if(on)expandDemo(true);
     back.hidden=!on;
     detach.hidden=pop.hidden=on||!state.motion;
@@ -1577,7 +1701,7 @@ function mount(card,stem,number){
     if(!clearing&&versions.includes(version)){version.scene=edited;if(saved)persist()}
    },true,version.modelOnly);
    state.motion?.dispose();state.motion=next;current=index;setModel(version.model);
-   description.textContent=version.caption;setTime(version.elapsed);
+   description.textContent=version.caption;setTime(version.elapsed,version.usage);
    demoStatus.className='status';demoStatus.textContent='';
    select.value=String(index);locate.hidden=caution.hidden=false;
    detach.hidden=pop.hidden=!!state.dock;
@@ -1589,7 +1713,7 @@ function mount(card,stem,number){
    state.dock?.();state.motion?.dispose();state.motion=null;current=index;setModel(versions[index]?.model);
    detach.hidden=pop.hidden=locate.hidden=caution.hidden=true;
    demoStatus.className='status';demoStatus.textContent='';
-   setTime(versions[index]?.elapsed);
+   setTime(versions[index]?.elapsed,versions[index]?.usage);
    description.textContent=index<0?'':'这个版本没有可绘制的图形。';
    expandDemo(true);
   }
@@ -1604,8 +1728,8 @@ function mount(card,stem,number){
    versions.splice(current,1);
    choose(Math.min(current,versions.length-1));syncVersions();persist();
   }
-  function versionOf(scene,model,{caption,elapsed}){
-   return {scene,caption,elapsed,model:model||'',modelOnly:scene.still===true&&scene.kind!=='cases'};
+  function versionOf(scene,model,{caption,elapsed,usage}){
+   return {scene,caption,elapsed,usage,model:model||'',modelOnly:scene.still===true&&scene.kind!=='cases'};
   }
   if(record){
    for(const turn of record.turns||[])showTurn(turn);
@@ -1649,12 +1773,12 @@ function mount(card,stem,number){
     }
     const result=await request(trimHistory(payload),demo);
     const {scene,answer}=result.data||{};
-    if(!scene)throw Error(str(answer)||'未生成演示，可调整旁边的提示词后重试。');
+    if(!scene)throw studyTokens.error(str(answer)||'未生成演示，可调整旁边的提示词后重试。',result.usage);
     const rect=demo.getBoundingClientRect();
     const caption=str(answer);
-    versions.push(versionOf(scene,result.model,{caption,elapsed:result.time}));
+    versions.push(versionOf(scene,result.model,{caption,elapsed:result.time,usage:result.usage??{}}));
     try{activate(versions.length-1)}catch{
-     versions.pop();throw Error('模型可能生成有误，没有可绘制的图形。'+(current>=0?'已保留上一版。':'')+(caption?' '+caption:''));
+     versions.pop();throw studyTokens.error('模型可能生成有误，没有可绘制的图形。'+(current>=0?'已保留上一版。':'')+(caption?' '+caption:''),result.usage);
     }
     syncVersions();
     if(await persist())demoStatus.textContent=[demoStatus.textContent,'已缓存'].filter(Boolean).join(' · ');
@@ -1667,18 +1791,18 @@ function mount(card,stem,number){
    const askedAt=new Date();lock(true);field.disabled=true;send.textContent='回答中';send.classList.add('wait');status.className='status elapsed';
    try{
     const payload={...question,analysis:saved,history:recent(),followup:text};
-    const result=await request(trimHistory(payload),status);const answer=str(result.data?.answer);if(!answer)throw Error('回答为空，请重试。');
-    showTurn({text,answer,askedAt:askedAt.toISOString(),source:cacheSource(result),elapsed:uploadInfo(images)+' · 追问耗时 '+result.time});
+    const result=await request(trimHistory(payload),status);const answer=str(result.data?.answer);if(!answer)throw studyTokens.error('回答为空，请重试。',result.usage);
+    showTurn({text,answer,askedAt:askedAt.toISOString(),source:cacheSource(result)});
     field.value='';persist();
    }catch(e){status.className='err';status.textContent=e.message||'追问失败，请重试。'}
-   finally{lock(false);field.disabled=false;send.textContent='发送';send.classList.remove('wait');if(state.show)field.focus({preventScroll:true})}
+   finally{lock(false);field.disabled=false;send.textContent='发送';send.classList.remove('wait');if(state.show||state.dockFollow)field.focus({preventScroll:true})}
   }
  }
  async function fetchLesson(status,id,background=false,web,signal){
   if(!background)await prepareBatchImages(card,state.controller.signal);
   const media=[],payload=extract(card,stem,media);
   if(!saved){
-   state.fingerprint=questionKey(stem,state.group);watchImages();noteCount.textContent=mediaCount(media);
+   state.fingerprint=questionKey(stem,state.group);watchImages();
    fitStatus();window.addEventListener('resize',fitStatus);
   }
   const result=await request(payload,status,web,signal,media,id);
@@ -1689,7 +1813,7 @@ function mount(card,stem,number){
   if(!state.canAnalyze()||needsRefresh())return;
   if(!background)selectMaterial();
   const session=paperCache,startedAt=removals;
-  ensurePanel();busy=go.disabled=true;report?.updateBatch?.();box.replaceChildren();go.classList.add('wait');go.textContent='分析中';
+  ensurePanel();busy=go.disabled=true;report?.updateBatch?.();state.requestStats?.clear();box.replaceChildren();go.classList.add('wait');go.textContent='分析中';
   let restore;
   if(!background)panel.host.style.display='none';
   try{
@@ -1706,9 +1830,9 @@ function mount(card,stem,number){
    if(/超时|^HTTP (408|504|524)\b/.test(e.message))button(box,'重试',()=>analyze(),'go');
    button(box,'关闭',()=>show(false));
   }finally{
-   busy=go.disabled=false;noteCount.textContent=clock.textContent='';go.classList.remove('wait');
+   busy=go.disabled=false;clock.textContent='';go.classList.remove('wait');
 
-   window.removeEventListener('resize',fitStatus);go.removeAttribute('title');show(!!saved||!background);restore?.();
+   window.removeEventListener('resize',fitStatus);show(!!saved||!background);restore?.();
    report?.updateBatch?.();
   }
  }
@@ -2079,6 +2203,7 @@ function batchControls(view,tools,blocks,job){
   if(start.textContent!==label)start.textContent=label;
   retryIndex.hidden=running||!paperCache?.indexFailed;
   info.textContent=job.message||(paperCache?.indexFailed?'未能读取试卷缓存，批量分析可能重复消耗额度。':complete===checks.length?'全部题目已分析。':pending?'跳过 '+pending+' 道待核对的旧缓存。':!available?'正在分析。':count?'':'请选择题型。');
+  info.title=!running&&job.message&&job.failureDetails||'';
   for(const r of view.rows){
    const state=mounted.get(r.c),analyzed=!!state?.done();
    view.buttons.get(r.n)?.toggleAttribute('data-old-cache',!!state?.hasOldCache());
@@ -2128,6 +2253,7 @@ function batchControls(view,tools,blocks,job){
   }finally{
    clearInterval(timer);job.running=false;job.controller=null;
    errors.sort((a,b)=>a.n-b.n);
+   job.failureDetails=errors.map(e=>'第 '+e.n+' 题 · '+e.text).join('\n');
    const elapsed=elapsedSeconds();
    job.message=(signal.aborted||job.stop?'已停止 · ':'')+`成功 ${success} 题 · 耗时 ${elapsed} 秒`+(errors.length?` · 失败 ${errors.length} 题（${errors.map(e=>e.n).join('、')}）${errors[0].text}`:'');
    if(current())report.updateBatch();
@@ -2318,6 +2444,7 @@ function responsiveNav(view,nav,compact,toolbox){
 }
 function clear(){
  paperCache=null;
+ report?.cachePanel?.dispose();
  report?.stopLayout();report?.job.controller?.abort();report?.host.remove();report=undefined;
  syncCards([],new Set());
 }
@@ -2383,20 +2510,20 @@ function scan(){
  const job={open:false,names:new Set()};
  const view=report={host,shadow,job,blocks,exam,path,rows,categories,details:panel,buttons:new Map(),reviewButtons:new Map(),byNumber};
  const toolbox=mountLiteToolbox(shadow);
- const cacheButton=button(toolbox.rail,'试卷缓存',async()=>{
+ const cacheButton=button(toolbox.rail,'试卷缓存',()=>{
   const open=!panel.querySelector('.cacheList');close();if(!open)return;
   if(needsRefresh())return;
   heading.textContent='试卷与练习';cacheButton.setAttribute('aria-expanded','true');
   const list=add(panel,'div','','cacheList');
-  button(list,'管理缓存',async()=>{
-   try{if((await chrome.runtime.sendMessage({action:'openCacheSettings'}))?.ok)return}catch(e){if(needsRefresh(e))return}
-   add(list,'small','请从插件设置打开「分析缓存」。');
+  view.cachePanel=studyCache.manager(list,{
+   path:view.path,number:()=>view.selected,canOpen:item=>canOpenCachedPaper(view,item),
+   notice:()=>paperCache.disabled?'自动缓存已关闭，开启后可恢复分析。':paperCache.error,
+   onError:e=>needsRefresh(e),
+   settings:async()=>{
+    try{if((await chrome.runtime.sendMessage({action:'openCacheSettings'}))?.ok)return}catch(e){if(needsRefresh(e))return}
+    add(list,'small','请从插件设置打开「分析缓存」。');
+   }
   });
-  if(paperCache.disabled)add(list,'small','自动缓存已关闭，开启后可恢复分析。');
-  if(paperCache.error)add(list,'small',paperCache.error);
-  const items=add(list,'div','正在读取…','paperList');
-  try{studyCache.rows(items,(await studyCache.list()).papers,null,item=>canOpenCachedPaper(view,item))}
-  catch(e){items.textContent=e.message;needsRefresh(e)}
  },'cacheToggle');
  toolbox.icon(cacheButton,'M3 6h7l2 2h9v12H3zM3 6V4h7l2 2h7v2M7 12h10M7 16h6');
  cacheButton.setAttribute('aria-expanded','false');
@@ -2405,6 +2532,7 @@ function scan(){
  },'reviewToggle');toolbox.icon(reviewButton,'M3 3v17h18M7 15v-4m5 4V5m5 10V8');reviewButton.setAttribute('aria-expanded','false');
  view.display=open=>{
   view.closeModels();
+  view.cachePanel?.dispose();view.cachePanel=null;
   panel.querySelector('.cacheList')?.remove();cacheButton.setAttribute('aria-expanded','false');
   view.reviewButtons.clear();panel.querySelector('.review')?.remove();panel.scrollTop=0;panel.removeAttribute('style');
   heading.textContent=open?'整体复盘':'批量分析';reviewButton.setAttribute('aria-expanded',String(open));
@@ -2449,6 +2577,7 @@ function scan(){
   view.reviewButtons.get(n)?.setAttribute('aria-current','true');
   const previous=view.byNumber.get(view.selected);
   view.buttons.get(view.selected)?.removeAttribute('aria-current');view.selected=n;
+  view.cachePanel?.select(n);
   for(const c of [previous,view.byNumber.get(n)])mounted.get(c)?.figures?.refresh();
   const b=view.buttons.get(n);if(!b)return;
   b.setAttribute('aria-current','true');

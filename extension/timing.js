@@ -17,6 +17,29 @@ const studyTiming=(()=>{
  }
  return {words,normalize,limit,defaults:normalize(),async load(){return normalize((await chrome.storage.local.get('studySeconds')).studySeconds)}};
 })();
+const studyTokens=(()=>{
+ const format=new Intl.NumberFormat('zh-CN');
+ const valid=n=>Number.isSafeInteger(n)&&n>=0;
+ function label(usage){
+  if(valid(usage?.total))return '消耗 '+format.format(usage.total)+' Tokens';
+  // Partial counts must never be presented as the total.
+  if(valid(usage?.input))return '输入消耗 '+format.format(usage.input)+' Tokens';
+  if(valid(usage?.output))return '输出消耗 '+format.format(usage.output)+' Tokens';
+  return usage===undefined?'Token 未记录':'Token 未返回';
+ }
+ function show(el,prefix,usage){
+  const details=[];
+  for(const [key,name] of [['input','输入'],['cached','其中缓存命中'],['output','输出'],['reasoning','其中推理']]){
+   if(valid(usage?.[key]))details.push(name+' '+format.format(usage[key]));
+  }
+  el.title=details.join(' · ');
+  el.textContent=[prefix,label(usage)].filter(Boolean).join(' · ');
+ }
+ function error(message,usage){
+  return Error(usage===undefined?message:message+' · '+label(usage));
+ }
+ return {show,error};
+})();
 const studyBatch={
  async load(){
   const {batchConcurrency:n}=await chrome.storage.local.get('batchConcurrency').catch(()=>({}));

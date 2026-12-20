@@ -152,9 +152,8 @@ function drawFlat(w,h){
  }
  ctx.restore();
 }
-let manual=null,dragFrame=0;
+let dragFrame=0;
 function basis(){
- if(manual)return manual;
  const c=Math.cos(yaw),s=Math.sin(yaw),h=Math.sin(pitch),g=Math.cos(pitch);
  const right=[c,s,0],down=[s*h,-c*h,-g];return {right,down,eye:cross(down,right)};
 }
@@ -260,7 +259,7 @@ const camera=!modelOnly&&Array.isArray(data.camera)&&data.camera.length>=2&&data
 const phases=!modelOnly&&!flat&&Array.isArray(data.phases)&&data.phases.length>=2&&data.phases.length<=12&&data.phases.every(v=>Number.isFinite(v)&&v>=0&&v<=1)?data.phases.map(v=>[v]):null;
 const captions=modelOnly?[]:flat?solid.captions:Array.isArray(data.captions)?data.captions.slice(0,11).map(v=>typeof v==='string'?v.slice(0,90):''):[];
 let playhead=0;
-function pose(){manual=null;if(camera){[yaw,pitch]=interpolate(camera,playhead).map(x=>x*Math.PI/180);return}yaw=.61+(model.kind==='wire'?2*Math.PI*t:model.kind==='blocks'&&!model.pieces||model.kind==='views'?t*Math.PI/2:0);pitch=.48;if(model.kind==='drawing'&&!model.segments)yaw+=2*Math.PI*t;if(model.kind==='net'){yaw=.65*t;pitch=.42*t}if(model.kind==='cut'){let n=model.n;if(n[2]<0)n=mul(n,-1);yaw=.72*(1-t)+Math.atan2(n[0],-n[1])*t;pitch=.56*(1-t)+Math.asin(Math.min(1,n[2]))*t}}
+function pose(){if(camera){[yaw,pitch]=interpolate(camera,playhead).map(x=>x*Math.PI/180);return}yaw=.61+(model.kind==='wire'?2*Math.PI*t:model.kind==='blocks'&&!model.pieces||model.kind==='views'?t*Math.PI/2:0);pitch=.48;if(model.kind==='drawing'&&!model.segments)yaw+=2*Math.PI*t;if(model.kind==='net'){yaw=.65*t;pitch=.42*t}if(model.kind==='cut'){let n=model.n;if(n[2]<0)n=mul(n,-1);yaw=.72*(1-t)+Math.atan2(n[0],-n[1])*t;pitch=.56*(1-t)+Math.asin(Math.min(1,n[2]))*t}}
 function stop(){if(frame)view.cancelAnimationFrame(frame);frame=0;$('#play').textContent=(direction===1?playhead>=1:playhead<=0)?'重播':'播放'}
 function progress(v){if(!model)return;playhead=v;t=phases&&model.kind!=='drawing'?interpolate(phases,v)[0]:v;
  if(captions.length){
@@ -311,16 +310,16 @@ $('#play').onclick=()=>{
  frame=view.requestAnimationFrame(tick);
 };
 $('#progress').oninput=e=>{progress(e.target.value/1000);stop()};
-for(const [id,x,y] of [['front',0,0],['left',-Math.PI/2,0],['top',0,Math.PI/2]])$('#'+id).onclick=()=>{if(!model)return;stop();if(model.kind==='views'){groupColor=false;$('#group').setAttribute('aria-pressed','false');progress(0)}manual=null;yaw=x;pitch=y;setZoom(1);draw()};
+for(const [id,x,y] of [['front',0,0],['left',-Math.PI/2,0],['top',0,Math.PI/2]])$('#'+id).onclick=()=>{if(!model)return;stop();if(model.kind==='views'){groupColor=false;$('#group').setAttribute('aria-pressed','false');progress(0)}yaw=x;pitch=y;setZoom(1);draw()};
 $('#reset').onclick=canvas.ondblclick=()=>{if(!model)return;stop();pose();setZoom(1);draw()};
-// Rotate in screen space, including at the poles and after a fold flips the camera.
+// Orbit around world Z without rolling. Keep the drag direction when the camera is upside down.
 canvas.onpointerdown=e=>{
  if(!model||drag||e.button)return;
  const pan=zoom>1&&(flat||e.shiftKey);
  if(flat&&!pan)return;
  if(!pan)stop();
  canvas.setPointerCapture(e.pointerId);
- drag={...(pan?{panX,panY}:basis()),pan,x:e.clientX,y:e.clientY,id:e.pointerId};
+ drag={pan,panX,panY,yaw,pitch,x:e.clientX,y:e.clientY,id:e.pointerId};
 };
 canvas.onpointermove=e=>{
  if(!drag||drag.id!==e.pointerId)return;
@@ -330,9 +329,8 @@ canvas.onpointermove=e=>{
   draw();return;
  }
  const dx=(e.clientX-drag.x)*.009,dy=(e.clientY-drag.y)*.009;
- const mix=(a,b,r)=>add(mul(a,Math.cos(r)),mul(b,Math.sin(r)));
- const right=mix(drag.right,drag.eye,dx),depth=mix(drag.eye,drag.right,-dx);
- const down=mix(drag.down,depth,dy);manual={right,down,eye:cross(down,right)};
+ yaw=drag.yaw+(Math.cos(drag.pitch)<-1e-10?dx:-dx);
+ pitch=drag.pitch+dy;
  if(!dragFrame)dragFrame=view.requestAnimationFrame(()=>{dragFrame=0;draw()});
 };
 canvas.onlostpointercapture=()=>drag=null;
@@ -383,7 +381,7 @@ canvas.onpointerleave=leave;
   if(!model)return;
   setZoom(1);stop();
   if(!modelOnly)progress(at??0);else pose();
-  if(!flat&&view){[yaw,pitch]=view.map(v=>v*Math.PI/180);manual=null;draw()}
+  if(!flat&&view){[yaw,pitch]=view.map(v=>v*Math.PI/180);draw()}
   else if(modelOnly)draw();
  }
  return {host,position,get canvasHeight(){return canvas.clientHeight},show:toggle,dispose(){toggle(false);leave();host.remove()}};

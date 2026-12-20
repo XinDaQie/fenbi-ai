@@ -26,34 +26,30 @@ function setupPaging(){
  window.addEventListener('pageshow',e=>{if(e.persisted)show()});
 }
 setupPaging();
-let hasModelDraft=()=>false;
 async function setupCache(){
- const style=document.createElement('style');style.textContent=studyCache.css;document.head.append(style);
- const section=$('#cache'),field=$('#cacheEnabled'),out=$('#cacheStatus'),rows=$('#cacheRows');
+ const section=$('#cache'),field=$('#cacheEnabled'),out=$('#cacheStatus');
  const refresh=$('#refreshCache'),clear=$('#clearCache');
  let busy=false,total=0;
  function summary(){
   $('#cacheValue').textContent=field.checked?'自动保存':'已关闭';
  }
  function message(text,error=false){out.textContent=text;out.className=error?'bad':''}
- async function update(action,item){
+ async function update(clearAll=false){
   if(busy)return;
-  if(action&&!confirm(item?'删除「'+(item.title||'无法读取的试卷')+'」的分析、追问和演示缓存？':'清空全部试卷的分析、追问和演示缓存？笔记和接口设置会保留。'))return;
+  if(clearAll&&!confirm('清空全部试卷的分析、追问和演示缓存？笔记和接口设置会保留。'))return;
   busy=clear.disabled=refresh.disabled=true;message('正在读取…');
   try{
-   if(action)await studyCache.send(action,item?{id:item.id}:{});
-   const data=await studyCache.list(true);total=data.papers.length;
+   if(clearAll)await studyCache.send('cacheClear');
+   const data=await studyCache.send('cacheInfo');total=data.total;
    $('#cacheCount').textContent='试卷与练习 · '+total+' 套';
    $('#pluginFolder').textContent=data.folder;$('#cacheFolder').textContent=data.cache;
    $('#pluginBytes').textContent=studyCache.size(data.installed)+'（扩展和本机助手）';
    $('#cacheBytes').textContent=studyCache.size(data.bytes);
-   studyCache.rows(rows,data.papers,p=>update('cacheDelete',p),()=>
-    !hasModelDraft()||confirm('接口配置尚未保存。仍要离开设置页吗？按住 Ctrl 点击可另开标签页。'));
-   summary();message(action?'已删除，当前页面的分析保留到刷新。':'');
+   summary();message(clearAll?'已清空，当前页面的分析保留到刷新。':'');
   }catch(e){message(e.message,true)}
   finally{busy=refresh.disabled=false;clear.disabled=!total}
  }
- refresh.onclick=()=>update();clear.onclick=()=>update('cacheClear');
+ refresh.onclick=()=>update();clear.onclick=()=>update(true);
  section.ontoggle=()=>{if(section.open)update()};
  window.addEventListener('focus',()=>{if(section.open)update()});
  if(location.hash==='#cache'){section.open=true;section.scrollIntoView({block:'start'})}
@@ -111,7 +107,6 @@ async function setupModels(){
  const form=$('#modelForm'),out=$('#modelStatus'),list=$('#profiles'),name=$('#profileName'),secret=$('#secret');
  const web=$('#webSearch'),url=$('#endpoint'),format=$('#format'),model=$('#model'),params=$('#params');
  let profiles,selected,openedName,busy=false,locked=true,ready=false,dirty=false;
- hasModelDraft=()=>dirty;
  const conflict='此接口已在其他页面更名或删除，请复制需要保留的修改后刷新。';
  const outdated=()=>selected&&profiles.list.find(p=>p.id===selected)?.name!==openedName;
  async function latestProfiles(){
@@ -183,7 +178,7 @@ async function setupModels(){
  }
  async function send(action,profile,fields={}){
   const r=await chrome.runtime.sendMessage({action,profile,...fields});
-  if(!r||r.error)throw Error(r?.error||'本机助手未响应');
+  if(!r||r.error)throw studyTokens.error(r?.error||'本机助手未响应',r?.usage);
   if(r.profile!==profile)throw Error('请先运行新版 Setup.cmd 更新本机助手。');
   return r;
  }
@@ -212,7 +207,7 @@ async function setupModels(){
   return fields;
  }
  test.onclick=()=>run(async()=>{
-  message('');result.className='pending';test.textContent='测试中…';
+  message('');result.title='';result.className='pending';test.textContent='测试中…';
   const start=performance.now(),elapsed=()=>((performance.now()-start)/1000).toFixed(1)+' 秒';
   const tick=()=>{result.textContent='正在测试 · '+elapsed()};tick();const timer=setInterval(tick,200);
   try{
@@ -220,7 +215,7 @@ async function setupModels(){
    const r=await send('test',id,{...fields,web:web.checked});
    if(r.tested!==true)throw Error('请运行新版 Setup.cmd 更新本机助手。');
    const search=web.checked?(r.searched?' · 已联网检索':' · 未检测到联网检索'):'';
-   result.className='';result.textContent=`请求成功 · ${r.protocol} · ${elapsed()}${search}`;
+   result.className='';studyTokens.show(result,`请求成功 · ${r.protocol} · ${elapsed()}${search}`,r.usage);
   }catch(e){result.className='bad';result.textContent=`测试失败 · ${elapsed()} · ${e.message}`}
   finally{clearInterval(timer);test.textContent='测试请求'}
  });

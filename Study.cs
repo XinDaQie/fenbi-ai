@@ -258,7 +258,9 @@ choices 的 A 只是格式示例，严格按 options 中每个字母各返回一
   static readonly string root=Path.Combine(home,"cache");
   static bool Match(string s,string pattern){return System.Text.RegularExpressions.Regex.IsMatch(s,@"\A"+pattern+@"\z");}
   static bool Plain(string path){return (File.GetAttributes(path)&FileAttributes.ReparsePoint)==0;}
-  static string PaperId(string key){
+  static string PaperId(string url){
+   string key=url.Split('&')[0];
+   if(!key.Contains("?questionIds="))key=key.Split('?')[0];
    using(var sha=SHA256.Create())return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(key)),0,16).Replace("-","").ToLowerInvariant();
   }
   static FileStream Guard(){
@@ -303,9 +305,9 @@ choices 的 A 只是格式示例，严格按 options 中每个字母各返回一
    try{return Load(Path.Combine(dir,"paper.bin"))??new Map();}
    catch(Exception){return new Map();}
   }
-  static string UniqueTitle(string title){
+  static string UniqueTitle(string title,string except=null){
    var used=new HashSet<string>();
-   foreach(string dir in Folders())used.Add(Get(Header(dir),"title"));
+   foreach(string dir in Folders())if(dir!=except)used.Add(Get(Header(dir),"title"));
    if(!used.Contains(title))return title;
    string stamp=title+" · "+DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),candidate=stamp;
    for(int i=2;used.Contains(candidate);i++)candidate=stamp+" ("+i+")";
@@ -319,32 +321,54 @@ choices 的 A 只是格式示例，严格按 options 中每个字母各返回一
    }
    return size;
   }
-  static object ListPapers(bool settings,int offset){
-   var all=new List<Map>();long total=0;
+  static object ListPapers(bool settings,int offset,string currentId){
+   var all=new List<Map>();long total=0;int paperCount=0;
+   var entries=new Map();
    foreach(string dir in Folders()){
+    string folderId=Path.GetFileName(dir);
     string path=Path.Combine(dir,"paper.bin");
     long size=File.Exists(path)&&Plain(path)?new FileInfo(path).Length:0;
+    bool hasHeader=size!=0;
     int count=0;DateTime last=DateTime.MinValue;
     foreach(string file in Answers(dir)){
      var info=new FileInfo(file);size+=info.Length;count++;
      if(info.LastWriteTimeUtc>last)last=info.LastWriteTimeUtc;
+     if(folderId==currentId){
+      string[] parts=Path.GetFileNameWithoutExtension(file).Split('-');
+      entries[parts[0]]=parts[1];
+     }
     }
     if(size==0)continue;
-    total+=size;
+    total+=size;paperCount++;
+    if(settings)continue;
     Map meta=Header(dir);
-    all.Add(new Map{{"id",Path.GetFileName(dir)},{"title",Get(meta,"title")},{"url",Get(meta,"url")},
+    all.Add(new Map{{"id",folderId},{"hasHeader",hasHeader},{"title",Get(meta,"title")},{"url",Get(meta,"url")},
       {"count",count},{"bytes",size},{"updated",last.ToString("o")}});
    }
+   if(settings)return new {total=paperCount,bytes=total,folder=home,cache=root,
+    installed=ExtensionSize(Path.Combine(home,"extension"))+new FileInfo(typeof(Study).Assembly.Location).Length};
    all.Sort((x,y)=>{int c=String.CompareOrdinal(Get(y,"updated"),Get(x,"updated"));return c!=0?c:String.CompareOrdinal(Get(x,"id"),Get(y,"id"));});
    // Keep each native messaging response below Edge's 1 MiB limit.
    offset=Math.Min(offset,all.Count);
    var part=all.GetRange(offset,Math.Min(64,all.Count-offset));
-   var result=new Map{{"papers",part},{"total",all.Count},{"bytes",total}};
-   if(settings){
-    result["folder"]=home;result["cache"]=root;
-    result["installed"]=ExtensionSize(Path.Combine(home,"extension"))+new FileInfo(typeof(Study).Assembly.Location).Length;
+   return new {papers=part,total=all.Count,bytes=total,currentId,entries};
+  }
+  static object ChangePaper(Map m,bool rename){
+   string target=Get(m,"id");
+   if(!NoteId(target))return Fail("无效的试卷编号。");
+   string folder=Path.Combine(root,target);
+   if(!Directory.Exists(folder)||!Plain(folder))return Fail("缓存已不存在，请刷新列表。");
+   Map meta=Header(folder);
+   if(m.ContainsKey("ifTitle")&&Get(m,"ifTitle")!=Get(meta,"title"))return Fail("名称已变更，请刷新列表后重试。");
+   if(!rename){Remove(folder);return new {ok=true};}
+   if(Get(meta,"url")=="")return Fail("无法读取这套试卷的名称。");
+   string name=Get(m,"title").Trim();
+   if(name.Length==0||name.Length>160||name.Any(Char.IsControl))return Fail("请填写 1 至 160 个字符的名称。");
+   if(name!=Get(meta,"title")){
+    meta["title"]=UniqueTitle(name,folder);
+    Store(Path.Combine(folder,"paper.bin"),Encoding.UTF8.GetBytes(json.Serialize(meta)));
    }
-   return result;
+   return new {ok=true,title=Get(meta,"title")};
   }
   static void Remove(string dir){
    foreach(string file in Answers(dir))File.Delete(file);
@@ -357,19 +381,17 @@ choices 的 A 只是格式示例，严格按 options 中每个字母各返回一
    using(var guard=Guard()){
     if(action=="cacheList"||action=="cacheInfo"){
      int offset;if(!int.TryParse(Get(m,"offset"),out offset)||offset<0)offset=0;
-     return ListPapers(action=="cacheInfo",offset);
+     string page=Get(m,"url");
+     return ListPapers(action=="cacheInfo",offset,action=="cacheList"&&offset==0&&page!=""?PaperId(page):"");
     }
-    if(action=="cacheClear"||action=="cacheDelete"){
-     string target=Get(m,"id");
-     if(action=="cacheDelete"&&!NoteId(target))return Fail("无效的试卷编号。");
-     foreach(string folder in Folders())if(action=="cacheClear"||Path.GetFileName(folder)==target)Remove(folder);
+    if(action=="cacheRename"||action=="cacheDelete")return ChangePaper(m,action=="cacheRename");
+    if(action=="cacheClear"){
+     foreach(string folder in Folders())Remove(folder);
      return new {ok=true};
     }
     string url=Get(m,"url");
     if(url.Length>6000||!Match(url,@"https://spa\.fenbi\.com/ti/(?:exam/solution/[a-zA-Z0-9_~-]+(?:/[a-zA-Z0-9_~-]+)*|view/questions/solution\?questionIds=[a-zA-Z0-9_~,%\-]+)(?:[?&]routecs=[a-zA-Z0-9_-]+)?(?:[?&]examcatid=[0-9]+)?"))return Fail("无法识别试卷地址。");
-    string key=url.Split('&')[0];
-    if(!key.Contains("?questionIds="))key=key.Split('?')[0];
-    string id=PaperId(key),dir=Path.Combine(root,id);
+    string id=PaperId(url),dir=Path.Combine(root,id);
     if(Directory.Exists(dir)&&!Plain(dir))throw new IOException();
     if(action=="cacheIndex"){
      var entries=new Map();
@@ -414,7 +436,7 @@ choices 的 A 只是格式示例，严格按 options 中每个字母各返回一
      title=UniqueTitle(title);
      Directory.CreateDirectory(dir);
      Store(header,Encoding.UTF8.GetBytes(json.Serialize(new {title,url})));
-    }else if(Get(Header(dir),"url")=="")return Fail("无法读取这套试卷的缓存，请在设置中删除后重试。");
+    }else if(Get(Header(dir),"url")=="")return Fail("无法读取这套试卷的缓存，请在右侧「试卷缓存」中删除后重试。");
     Store(path,data);
     foreach(string old in Answers(dir))if(old!=path&&Path.GetFileName(old).StartsWith(number+"-",StringComparison.Ordinal))File.Delete(old);
     return new {ok=true,id,version=RecordVersion(path)};
@@ -626,10 +648,39 @@ choices 的 A 只是格式示例，严格按 options 中每个字母各返回一
   }
   return s;
  }
+ static long? TokenCount(Map data,params string[] keys){
+  if(data==null)return null;
+  foreach(string key in keys){
+   object raw;long value;
+   if(data.TryGetValue(key,out raw)&&(raw is int||raw is long||raw is string||raw is decimal)&&
+      Int64.TryParse(Convert.ToString(raw,System.Globalization.CultureInfo.InvariantCulture),
+       System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out value)&&value<=9007199254740991L)return value;
+  }
+  return null;
+ }
+ static Map UsagePart(Map data,string key){
+  object value;return data.TryGetValue(key,out value)?value as Map:null;
+ }
+ // Accept only numeric counters from the API envelope, never the generated text.
+ static object ModelUsage(Map response){
+  Map usage=UsagePart(response,"usage");
+  if(usage==null)return null;
+  var input=TokenCount(usage,"input_tokens","prompt_tokens");
+  var output=TokenCount(usage,"output_tokens","completion_tokens");
+  // Cached and reasoning tokens are subsets of input and output.
+  var total=TokenCount(usage,"total_tokens")??(input+output);
+  var cached=TokenCount(UsagePart(usage,"input_tokens_details")??UsagePart(usage,"prompt_tokens_details"),"cached_tokens")
+    ??TokenCount(usage,"prompt_cache_hit_tokens","cached_tokens");
+  var reasoning=TokenCount(UsagePart(usage,"output_tokens_details")??UsagePart(usage,"completion_tokens_details"),"reasoning_tokens")
+    ??TokenCount(usage,"reasoning_tokens");
+  return new {total,input,output,cached,reasoning};
+ }
  static object ReadModelReply(string body,Map m,string id,bool resp,bool follow,bool testing){
   Map ans=JsonMap(body);
   if(ans==null)return Fail("接口响应不是有效 JSON，请检查请求地址或稍后重试。");
-  if(ans.ContainsKey("error")&&ans["error"]!=null||Get(ans,"status")=="failed")return Fail("模型服务返回了错误，请检查接口状态或稍后重试。");
+  var usage=ModelUsage(ans);
+  Func<string,object> failed=error=>new {error,usage};
+  if(ans.ContainsKey("error")&&ans["error"]!=null||Get(ans,"status")=="failed")return failed("模型服务返回了错误，请检查接口状态或稍后重试。");
   bool searched=false;
   var sources=new List<string>();
   const string limited="模型输出达到长度上限，结果不完整。请提高接口的输出上限或简化要求后重试。";
@@ -640,7 +691,7 @@ choices 的 A 只是格式示例，严格按 options 中每个字母各返回一
    Map detail=ans.ContainsKey("incomplete_details")?ans["incomplete_details"] as Map:null;
    if(Get(ans,"status")=="incomplete"){
     string reason=detail==null?"":Get(detail,"reason");
-    return Fail(reason=="max_output_tokens"?limited:reason=="content_filter"?refused:"模型响应未完成，请稍后重试。");
+    return failed(reason=="max_output_tokens"?limited:reason=="content_filter"?refused:"模型响应未完成，请稍后重试。");
    }
    var output=ans.ContainsKey("output")?ans["output"] as System.Collections.IList:null;
    if(output!=null)foreach(object value in output){
@@ -655,23 +706,23 @@ choices 的 A 只是格式示例，严格按 options 中每个字母各返回一
     if(parts==null)continue;
     foreach(object entry in parts){
      Map part=entry as Map;if(part==null)continue;
-     if(Get(part,"type")=="refusal")return Fail(refused);
+     if(Get(part,"type")=="refusal")return failed(refused);
      if(Get(part,"type")!="output_text")continue;
      text+=Get(part,"text");ReadSources(sources,part,"annotations");
     }
    }
    if(text=="")text=Get(ans,"output_text");
-   if(output==null&&text=="")return Fail(wrongFormat);
+   if(output==null&&text=="")return failed(wrongFormat);
   }else{
    var choices=ans.ContainsKey("choices")?ans["choices"] as System.Collections.IList:null;
    Map choice=choices!=null&&choices.Count>0?choices[0] as Map:null;
-   if(choice==null)return Fail(wrongFormat);
+   if(choice==null)return failed(wrongFormat);
    string finish=Get(choice,"finish_reason");
-   if(finish=="length")return Fail(limited);
-   if(finish=="content_filter")return Fail(refused);
+   if(finish=="length")return failed(limited);
+   if(finish=="content_filter")return failed(refused);
    Map message=choice.ContainsKey("message")?choice["message"] as Map:null;
-   if(message==null)return Fail(wrongFormat);
-   if(Get(message,"refusal")!="")return Fail(refused);
+   if(message==null)return failed(wrongFormat);
+   if(Get(message,"refusal")!="")return failed(refused);
    text=Get(message,"content");
    if(message.ContainsKey("content")&&message["content"] is Map)text=json.Serialize(message["content"]);
    if(message.ContainsKey("content")&&message["content"] is System.Collections.IList)
@@ -680,25 +731,25 @@ choices 的 A 只是格式示例，严格按 options 中每个字母各返回一
     }
   }
   text=Unwrap(text);
-  if(text.Length==0)return Fail("模型没有返回有效正文，请重试或检查模型的输出上限。");
+  if(text.Length==0)return failed("模型没有返回有效正文，请重试或检查模型的输出上限。");
   Map lesson=JsonMap(text);
   // A single complete JSON object can be surrounded by a short explanation or code fences.
   int start=text.IndexOf('{'),end=text.LastIndexOf('}');
   if(lesson==null&&start>=0&&end>start&&!text.StartsWith("[")&&(start!=0||end!=text.Length-1))
    lesson=JsonMap(text.Substring(start,end-start+1));
   if(testing){
-   if(lesson==null||!String.Equals(Get(lesson,"answer").Trim(),"OK",StringComparison.OrdinalIgnoreCase))return Fail("接口已响应，但未按要求返回测试 JSON。");
-   return new {profile=Get(m,"profile"),tested=true,searched,protocol=resp?"Responses":"Chat Completions"};
+   if(lesson==null||!String.Equals(Get(lesson,"answer").Trim(),"OK",StringComparison.OrdinalIgnoreCase))return failed("接口已响应，但未按要求返回测试 JSON。");
+   return new {profile=Get(m,"profile"),tested=true,searched,usage,protocol=resp?"Responses":"Chat Completions"};
   }
   Map requested=follow?(Map)m["question"]:null;
   bool demo=follow&&requested.ContainsKey("animation")&&true.Equals(requested["animation"]);
   if(lesson==null&&follow&&!demo&&start<0&&!text.StartsWith("[")&&!text.StartsWith("<")&&!text.StartsWith("data:"))
    lesson=new Map{{"answer",text}};
-  if(lesson==null)return Fail(start>=0&&end<start?"模型返回的 JSON 不完整，请缩短要求或提高输出上限。":"模型输出不是有效的 JSON 对象，请重试或更换支持 JSON 的模型。");
+  if(lesson==null)return failed(start>=0&&end<start?"模型返回的 JSON 不完整，请缩短要求或提高输出上限。":"模型输出不是有效的 JSON 对象，请重试或更换支持 JSON 的模型。");
   bool hasDemo=demo&&lesson.ContainsKey("scene")&&lesson["scene"] is Map;
-  if(!hasDemo&&String.IsNullOrWhiteSpace(Get(lesson,follow?"answer":"idea")))return Fail(demo?"模型未返回演示数据，请调整演示提示词后重试。":"模型返回的讲解缺少必要字段，请重试。");
+  if(!hasDemo&&String.IsNullOrWhiteSpace(Get(lesson,follow?"answer":"idea")))return failed(demo?"模型未返回演示数据，请调整演示提示词后重试。":"模型返回的讲解缺少必要字段，请重试。");
   string model=Get(ans,"model").Trim();
-  return new {lesson,searched,sources,model=model.Length==0?id:model};
+  return new {lesson,searched,sources,usage,model=model.Length==0?id:model};
  }
  static void ReadSources(List<string> sources,Map parent,string field){
   var list=parent.ContainsKey(field)?parent[field] as System.Collections.IList:null;

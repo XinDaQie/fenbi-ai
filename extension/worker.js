@@ -24,9 +24,14 @@ function cacheAddress(raw,path){
 }
 async function cacheMessage(m,s){
  const {action}=m,request={action};
- if(action==='cacheInfo'||action==='cacheList')request.offset=String(m.offset||0);
- else if(action==='cacheDelete')request.id=m.id;
- else if(action!=='cacheClear'){
+ if(action==='cacheList'){
+  request.offset=String(m.offset||0);
+  if(!m.offset&&m.path)request.url=cacheAddress(s.url,m.path);
+ }else if(action==='cacheRename'||action==='cacheDelete'){
+  if(!/^[a-f0-9]{32}$/.test(m.id)||typeof m.ifTitle!=='string')return {error:'请刷新试卷缓存后重试。'};
+  request.id=m.id;request.ifTitle=m.ifTitle;
+  if(action==='cacheRename')request.title=m.title;
+ }else if(action!=='cacheClear'&&action!=='cacheInfo'){
   if(action!=='cacheRemoveAnswer'&&(await chrome.storage.local.get('analysisCache')).analysisCache===false)return {disabled:true};
   request.url=cacheAddress(s.url,m.path);
   if(!request.url)return {error:'当前链接无法定位试卷，未使用缓存。'};
@@ -37,7 +42,9 @@ async function cacheMessage(m,s){
  const result=await chrome.runtime.sendNativeMessage('com.fenbi.study.lite',request);
  // Older helpers answer unknown actions with the model settings screen.
  if(!result||'profile' in result||'hasKey' in result)return {error:'请先运行 Setup.cmd 更新缓存助手。'};
- if(result?.ok&&action==='cacheRemoveAnswer'){
+ if(result?.ok&&action==='cacheRename'){
+  await chrome.storage.local.set({cacheRenamed:crypto.randomUUID()});
+ }else if(result?.ok&&action==='cacheRemoveAnswer'){
   await chrome.storage.local.set({cacheRemoved:{id:result.id,number:request.number,rev:crypto.randomUUID()}});
  }else if(result?.ok&&(action==='cacheDelete'||action==='cacheClear')){
   await chrome.storage.local.set({cacheRemoved:{id:request.id||'',rev:crypto.randomUUID()}});
@@ -47,8 +54,8 @@ async function cacheMessage(m,s){
 let pendingCache=Promise.resolve();
 chrome.runtime.onMessage.addListener((m,s,reply)=>{
  if(s.id!==chrome.runtime.id)return;
- const allowed=settingsSender(s.url)?['cacheInfo','cacheDelete','cacheClear']:
-  solutionSender(s.url)?['cacheList','cacheIndex','cacheRead','cacheWrite','cacheRemoveAnswer']:[];
+ const allowed=settingsSender(s.url)?['cacheInfo','cacheClear']:
+  solutionSender(s.url)?['cacheList','cacheIndex','cacheRead','cacheWrite','cacheRemoveAnswer','cacheRename','cacheDelete']:[];
  if(!allowed.includes(m?.action))return;
  // A clear operation must wait for pending writes from all open tabs.
  pendingCache=pendingCache.then(()=>cacheMessage(m,s)).then(reply,()=>reply({error:'缓存助手未连接，请运行 Setup.cmd 后重试。'})).catch(()=>{});
@@ -244,9 +251,9 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
  }
  if(!solutionSender(s.url))return;
  if(m?.action==='studyPing'){reply({ok:true});return}
- if(['openCacheSettings','openModelSettings'].includes(m?.action)){
-  const section={openCacheSettings:'cache',openModelSettings:'models'}[m.action];
-  chrome.tabs.create({url:chrome.runtime.getURL('settings.html#'+section)}).then(()=>reply({ok:true}),()=>reply({ok:false}));return true;
+ if(['openSettings','openCacheSettings','openModelSettings'].includes(m?.action)){
+  const section={openSettings:'',openCacheSettings:'#cache',openModelSettings:'#models'}[m.action];
+  chrome.tabs.create({url:chrome.runtime.getURL('settings.html'+section)}).then(()=>reply({ok:true}),()=>reply({ok:false}));return true;
  }
  const file=toolPages.get(m?.action);
  if(!file)return;
