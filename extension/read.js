@@ -811,37 +811,25 @@ function holdReadingPosition(card,focusCard){
  };
 }
 let paperCache,cacheFrame;
-// Reuse the existing preference for analysis, demo and follow-up details.
-let statsFolded=false,statsChanged=false;
+// Share the toggle within the current paper only. Start each paper folded.
+let statsFolded=true;
 function syncStats(group){
  const {details,toggle}=group;
  details.hidden=statsFolded;
  toggle.textContent=statsFolded?'展开详情':'收起详情';
  toggle.setAttribute('aria-expanded',String(!statsFolded));
 }
-function setStatsFolded(value){
- statsChanged=true;
- if(statsFolded===value)return;
- statsFolded=value;
- for(const state of mounted.values()){
-  if(state.statsGroup)syncStats(state.statsGroup);
-  state.requestStats?.forEach(syncStats);
- }
-}
-chrome.storage.local.get('analysisStatsFolded').then(pref=>{
- if(!statsChanged)setStatsFolded(pref.analysisStatsFolded===true);
-}).catch(()=>{});
-chrome.storage.onChanged.addListener((changes,area)=>{
- if(area==='local'&&changes.analysisStatsFolded)setStatsFolded(changes.analysisStatsFolded.newValue===true);
-});
 function statsControls(group,details,card,owner){
- const toggle=button(group,'',async()=>{
+ const toggle=button(group,'',()=>{
   const restore=holdReadingPosition(card,card);
-  setStatsFolded(!statsFolded);restore?.();
-  try{await chrome.storage.local.set({analysisStatsFolded:statsFolded})}
-  catch(e){if(!needsRefresh(e))toggle.title='未能保存偏好，本次切换仅在当前页面生效。'}
+  statsFolded=!statsFolded;
+  for(const state of mounted.values()){
+   if(state.statsGroup)syncStats(state.statsGroup);
+   state.requestStats?.forEach(syncStats);
+  }
+  restore?.();
  },'statsToggle');
- toggle.title='一起展开或收起所有题目的分析、演示和追问详情';
+ toggle.title='展开或收起本卷所有题目的分析、演示和追问详情，打开新试卷时默认收起';
  const controls={details,toggle};
  if(owner){
   const state=mounted.get(card);
@@ -2639,6 +2627,7 @@ function responsiveNav(view,nav,compact,toolbox){
  view.watchLayout();
 }
 function clear(){
+ statsFolded=true;
  paperCache=null;
  report?.insights?.dispose();
  report?.cachePanel?.dispose();

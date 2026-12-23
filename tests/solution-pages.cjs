@@ -90,7 +90,7 @@ function mockNative(){
             D:{verdict:'不选（正确）',why:'表述正确。'}
           }
         };
-        queueMicrotask(()=>respond({model:'mock',lesson}));
+        queueMicrotask(()=>respond({model:'mock',lesson,usage:{input:890,output:344,total:1234}}));
       }
     };
   };
@@ -114,8 +114,28 @@ function prepareCopy(dir){
     });`);
 }
 
+async function checkDetails(page,expand=false){
+  const toggle=page.locator('.analysisStats .statsToggle').first();
+  const details=page.locator('.analysisStats .statsText').first();
+  await toggle.waitFor();
+  await details.filter({hasText:'本题已缓存'}).waitFor({state:'attached'});
+  assert.equal(await toggle.innerText(),'展开详情');
+  assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+  assert.equal(await details.isVisible(),false);
+  assert.equal(await page.locator('.analysisBody').first().isVisible(),true);
+  assert.equal(await page.locator('.choiceReason').first().isVisible(),true);
+  if(expand){
+    await toggle.click();
+    assert.equal(await details.isVisible(),true);
+    assert.equal(await toggle.innerText(),'收起详情');
+    assert.match(await details.innerText(),/分析用时.*秒.*1,?234\s*Token/);
+  }
+}
+
 async function check(context){
   const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
+  // A previously expanded preference must not leak into a new paper.
+  await worker.evaluate(()=>chrome.storage.local.set({analysisStatsFolded:false}));
   const page = context.pages()[0];
   page.setDefaultTimeout(5000);
   const errors = [];
@@ -138,7 +158,7 @@ async function check(context){
   await action.waitFor();
   assert.equal(await worker.evaluate(()=>self.calls),0);
   await action.click();
-  await frame.getByText(/本题已缓存/).first().waitFor();
+  await checkDetails(frame,true);
   const ranges = () => frame.evaluate(()=>{
     document.dispatchEvent(new Event('testRanges'));
     return JSON.parse(document.body.dataset.ranges);
@@ -154,14 +174,16 @@ async function check(context){
   assert.deepEqual(await ranges(),[]);
   await frame.goto(solution);
   await frame.locator('.solveKey').first().waitFor();
+  await checkDetails(frame);
   assert.deepEqual(await ranges(),['十分钟']);
   assert.equal(await worker.evaluate(()=>self.calls),1);
 
   await page.goto(search);
   await page.locator('fenbi-study-action .go').click();
-  await page.getByText(/本题已缓存/).first().waitFor();
+  await checkDetails(page,true);
   await page.goto(regular);
   await page.locator('.solveKey').first().waitFor();
+  await checkDetails(page);
   assert.equal(await worker.evaluate(()=>self.calls),2);
   assert.deepEqual(await worker.evaluate(()=>self.lookups),[solution,solution,regular,regular]);
   await checkReview(page,worker);
@@ -218,6 +240,16 @@ async function checkReview(page,worker){
   assert.equal(await worker.evaluate(()=>self.calls),calls+1);
   assert.equal(await page.locator('.ti-container.wrong .choiceReason').count(),4);
   assert.equal(await page.locator('.ti-container:not(.wrong) .choiceReason').count(),0);
+  await checkDetails(page,true);
+  await page.locator('.ti-container.correct fenbi-study-action .go').click();
+  await page.locator('.ti-container.correct .analysisStats .statsText').waitFor();
+  await page.locator('.ti-container.correct .statsToggle').first().click();
+  assert.equal(await page.locator('.analysisStats .statsText:visible').count(),0);
+  await page.locator('.ti-container.wrong .statsToggle').first().click();
+  assert.equal(await page.locator('.analysisStats .statsText:visible').count(),2);
+
+  const previous = await worker.evaluate(async()=>(await chrome.storage.local.get('analysisStatsFolded')).analysisStatsFolded);
+  assert.equal(previous,false);
 
   // A perfect score can still include a question that exceeded its time limit.
   await page.goto(perfect);
@@ -242,7 +274,7 @@ async function main(){
       args:['--disable-extensions-except='+tmp,'--load-extension='+tmp]
     });
     await check(context);
-    console.log('PASS 课前预习、搜题、选非题标注、收起还原、整卷复盘、缓存复用、难度筛选和错题批量分析');
+    console.log('PASS 课前预习、搜题、选非题标注、收起还原、详情默认收起和同页联动、整卷复盘、缓存复用、难度筛选和错题批量分析');
   }finally{
     try{await context?.close()}
     finally{fs.rmSync(tmp,{recursive:true,force:true,maxRetries:3})}
