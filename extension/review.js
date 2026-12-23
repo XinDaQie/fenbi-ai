@@ -52,9 +52,8 @@ const studyPaperReview=(()=>{
    g.issues.push(item);cases.push(item);byNumber.set(row.n,item);
   }
   overview.levels=[...levels.values()];
-  // Perfect papers give no evidence of a deficit. Offer optional practice on
-  // a few demanding items, without treating them as mistakes or timeouts.
-  const consolidate=overview.right===total&&total>0;
+  // Only suggest extra practice when no missed or slow items need review.
+  const consolidate=total>0&&overview.right===total&&overview.late===0;
   if(consolidate){
    overview.consolidate=true;
    const weight=({item:r})=>(r.seconds||0)/r.limit+(100-(r.rate??100))/100;

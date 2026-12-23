@@ -9,27 +9,54 @@ const { chromium } = require('playwright');
 const spa = 'https://spa.fenbi.com';
 const exercise = spa + '/ti/exam/exercise/demo';
 const solution = spa + '/ti/exam/solution/demo';
+const paper = spa + '/ti/exam/solution/review';
+const perfect = spa + '/ti/exam/solution/perfect';
 const search = spa + '/ti/view/questions/key/sample-key?flags=extra&questionId=123';
 const regular = spa + '/ti/view/questions/solution?questionIds=123';
-const card = `<section class="ti-container">
-  <div class="title-left"><span class="title-index">1.</span> 单选题</div>
+function question(n,result,rate,seconds=8){
+  const picked = {wrong:1,correct:0,unanswered:-1}[result];
+  return `<section class="ti-container ${result}">
+  <div class="title-left"><span class="title-index">${n}.</span> 单选题</div>
   <div class="question-choice-container"><app-format-html>下列说法错误的是（ ）。</app-format-html>
     ${['一小时有十分钟', '一分钟有六十秒', '一周有七天', '一天有二十四小时'].map((text,i) =>
-      '<div class="choice-radio"><span class="input-radio' + (i===1?' wrong':'') + '">' +
+      '<div class="choice-radio"><span class="input-radio' + (i===picked?' '+result:'') + '">' +
       'ABCD'[i] + '</span><div class="input-text">' + text + '</div></div>').join('')}
   </div>
-  <app-solution-overall><span class="correct-answer">A</span></app-solution-overall>
+  <app-solution-overall><span class="correct-answer">A</span>
+    <span class="correct-rate">${rate}%</span><span class="answer-time">${seconds}秒</span>
+  </app-solution-overall>
+  <div id="section-keypoint-${n}"><span class="solution-keypoint-item-name">时间单位</span></div>
+  <div id="section-solution-${n}">解析 一小时等于六十分钟。<app-discussion-preview>模拟讨论</app-discussion-preview></div>
+  <div id="section-note-${n}">模拟笔记</div>
 </section>`;
+}
+const card = question(1,'wrong',45);
+// Leave the same side margins as a desktop solution page so the toolbar stays open.
+const layout = '<style>body{width:80%;margin:50px auto}.ti-container{padding:25px 0}</style>' +
+  '<app-report-overall>共计3题</app-report-overall>';
+const pages = new Map([
+  [exercise,''],
+  [paper,layout + card + question(2,'correct',75) + question(3,'unanswered',44)],
+  [perfect,layout + question(1,'correct',45) + question(2,'correct',75,90) + question(3,'correct',44)]
+]);
 
 function mockNative(){
   const cache = new Map();
+  const reviews = new Map();
+  self.reviews = [];
   self.lookups = [];
   self.calls = 0;
   chrome.runtime.sendNativeMessage = async (_,m) => {
     const hit = cache.get(m.url);
     if(m.action==='cacheIndex'){
       self.lookups.push(m.url);
-      return {entries:hit?{1:hit.digest}:{}};
+      return {entries:hit?{[hit.number]:hit.digest}:{},review:reviews.get(m.url)};
+    }
+    if(m.action==='cacheWriteReview'){
+      if((reviews.get(m.url)?.version||'')!==m.ifVersion)throw Error('复盘版本冲突');
+      const version = String(self.reviews.length);
+      reviews.set(m.url,{record:m.record,version});
+      return {ok:true,version};
     }
     if(m.action==='cacheRead')return {record:hit.record,version:'1'};
     if(m.action==='cacheWrite'){
@@ -43,6 +70,15 @@ function mockNative(){
     return {
       onMessage:{addListener(fn){respond=fn}},onDisconnect:{addListener(){}},disconnect(){},
       postMessage(m){
+        if(m.action==='status')return queueMicrotask(()=>respond({profile:m.profile,model:'mock',hasKey:true}));
+        if(m.action==='review'){
+          self.reviews.push(m.review);
+          const lesson = {idea:'先复习时间换算。',plan:[
+            {topic:'时间单位',reason:'小时与分钟的换算有误。',practice:'把两小时换成分钟。',numbers:[1]},
+            {topic:'无效引用',reason:'题号越界。',practice:'不应展示。',numbers:[99]}
+          ]};
+          return queueMicrotask(()=>respond({model:'mock',lesson}));
+        }
         if(m.action!=='analyze')throw Error('Unexpected port: '+m.action);
         self.calls++;
         const lesson = {
@@ -87,7 +123,7 @@ async function check(context){
   await context.route('**/*',route=>{
     const url = new URL(route.request().url());
     if(route.request().resourceType()!=='document')return route.abort();
-    const content = url.origin===spa ? (url.href===exercise?'':card)
+    const content = url.origin===spa ? (pages.get(url.href)??card)
       : '<iframe width="900" height="640" src="'+exercise+'"></iframe>';
     return route.fulfill({contentType:'text/html; charset=utf-8',body:'<!doctype html><body>'+content});
   });
@@ -128,7 +164,72 @@ async function check(context){
   await page.locator('.solveKey').first().waitFor();
   assert.equal(await worker.evaluate(()=>self.calls),2);
   assert.deepEqual(await worker.evaluate(()=>self.lookups),[solution,solution,regular,regular]);
+  await checkReview(page,worker);
   assert.deepEqual(errors,[]);
+}
+
+async function checkReview(page,worker){
+  const review = page.locator('.reviewToggle');
+  const suggestions = page.locator('.weakCard');
+  const requests = () => worker.evaluate(()=>self.reviews);
+  const calls = await worker.evaluate(()=>self.calls);
+  await page.goto(paper);
+  await review.click();
+  const level = name => page.locator('button.level[data-level="'+name+'"]');
+  const numbers = page.locator('.levelNumbers button');
+  for(const [name,n] of [['简单','2'],['较难','3'],['中等','1']]){
+    await level(name).click();
+    assert.deepEqual(await numbers.allTextContents(),[n]);
+  }
+  await level('中等').click();
+  assert.equal(await page.locator('.levelNumbers').isVisible(),false);
+  await page.locator('.weakToggle').click();
+  await page.locator('.weakRun').waitFor();
+  assert.equal((await requests()).length,0);
+  await page.locator('.weakRun').click();
+  await page.getByText(/复盘已缓存/).first().waitFor();
+  assert.deepEqual(await suggestions.locator('strong').allTextContents(),['时间单位']);
+  const [request] = await requests();
+  assert.deepEqual(request.cases.map(r=>r.n),[1,3]);
+  assert.equal(request.overview.right,1);
+  assert.doesNotMatch(JSON.stringify(request),/模拟笔记|模拟讨论/);
+
+  await page.reload();
+  await review.click();
+  await suggestions.first().waitFor();
+  assert.equal((await requests()).length,1);
+  await page.locator('.question-choice-container > app-format-html').first().evaluate(el=>{
+    el.textContent = '替换题干，检查旧复盘是否失效。';
+  });
+  await suggestions.first().waitFor({state:'detached'});
+  assert.equal((await requests()).length,1);
+  await page.reload();
+  await review.click();
+  await suggestions.first().waitFor();
+  await level('中等').click();
+  await numbers.click();
+  assert.equal(await page.locator('.panel').isVisible(),false);
+  await page.locator('.batchToggle').click();
+  assert.equal(await page.locator('.batchBox input:checked').count(),0);
+  const wrong = page.locator('.wrongRun');
+  await wrong.click();
+  await page.locator('.wrongHint').filter({hasText:'已全部分析'}).waitFor();
+  assert.equal(await wrong.isDisabled(),true);
+  assert.equal(await worker.evaluate(()=>self.calls),calls+1);
+  assert.equal(await page.locator('.ti-container.wrong .choiceReason').count(),4);
+  assert.equal(await page.locator('.ti-container:not(.wrong) .choiceReason').count(),0);
+
+  // A perfect score can still include a question that exceeded its time limit.
+  await page.goto(perfect);
+  await review.click();
+  await page.locator('.weakToggle').click();
+  await page.locator('.weakBox').waitFor();
+  assert.equal(await page.locator('.weakRefs .slow').innerText(),'慢 2');
+  assert.equal(await page.locator('.weakRun').innerText(),'生成复习建议');
+  await page.locator('.answer-time').nth(1).evaluate(el=>{el.textContent='8秒'});
+  await page.getByText('满分巩固',{exact:true}).waitFor();
+  assert.equal(await page.locator('.weakRun').innerText(),'生成巩固建议');
+  assert.equal((await requests()).length,1);
 }
 
 async function main(){
@@ -141,7 +242,7 @@ async function main(){
       args:['--disable-extensions-except='+tmp,'--load-extension='+tmp]
     });
     await check(context);
-    console.log('PASS 课前预习、搜题、选非题标注、收起还原和缓存复用');
+    console.log('PASS 课前预习、搜题、选非题标注、收起还原、整卷复盘、缓存复用、难度筛选和错题批量分析');
   }finally{
     try{await context?.close()}
     finally{fs.rmSync(tmp,{recursive:true,force:true,maxRetries:3})}
