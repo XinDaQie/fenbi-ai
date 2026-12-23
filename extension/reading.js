@@ -10,7 +10,11 @@ const studyReading=(()=>{
  return {fonts,normalize,apply,hideTimer,async load(){return normalize((await chrome.storage.local.get('studyReading')).studyReading)}};
 })();
 
-if(location.protocol==='https:'){
+// Fenbi Classroom keeps the exercise and its solution in the same frame.
+// Only enable embedded pages directly inside the official classroom.
+const studyFrameAllowed=window===window.top||
+ (window.parent===window.top&&location.ancestorOrigins?.[0]==='https://pc.fenbi.com');
+if(location.protocol==='https:'&&studyFrameAllowed){
  let hide=studyReading.hideTimer(),reading,active=false;
  function sync(){
   const root=document.documentElement;if(!root)return;

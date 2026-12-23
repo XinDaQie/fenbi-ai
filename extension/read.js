@@ -1,7 +1,13 @@
 (()=>{
+if(!studyFrameAllowed)return;
 // Standalone question links reuse one path for different sets of questions.
 const standalone=(page=location)=>/^\/ti\/view\/questions\/solution\/?$/.test(page.pathname);
 const isSolutionPage=()=>location.pathname.startsWith('/ti/exam/solution/')||standalone();
+// After a same-document navigation Chrome may still report the exercise URL
+// to the worker. Reply only from the isolated script on a live solution page.
+chrome.runtime.onMessage.addListener((m,s,reply)=>{
+ if(s.id===chrome.runtime.id&&m?.action==='studySolutionURL')reply(isSolutionPage()?location.href:null);
+});
 const solutionKey=(page=location)=>standalone(page)?page.pathname+'?'+(new URLSearchParams(page.search).get('questionIds')||''):page.pathname;
 const mounted=new Map(),stemSel='.question-choice-container > app-format-html';
 const stable=x=>x?.textContent?.trim()||'';

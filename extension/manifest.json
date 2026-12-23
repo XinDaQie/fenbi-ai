@@ -28,6 +28,7 @@
   "content_scripts": [
     {
       "matches": ["https://spa.fenbi.com/ti/*"],
+      "all_frames": true,
       "js": ["reading.js"],
       "css": ["reading.css"],
       "run_at": "document_start"
@@ -36,6 +37,7 @@
       "matches": [
         "https://spa.fenbi.com/ti/*"
       ],
+      "all_frames": true,
       "js": [
         "timing.js",
         "cache.js",
