@@ -1,14 +1,25 @@
 (()=>{
 if(!studyFrameAllowed)return;
 // Standalone question links reuse one path for different sets of questions.
-const standalone=(page=location)=>/^\/ti\/view\/questions\/solution\/?$/.test(page.pathname);
+const standalone=(page=location)=>studyQuestionPath(page.pathname);
 const isSolutionPage=()=>location.pathname.startsWith('/ti/exam/solution/')||standalone();
 // After a same-document navigation Chrome may still report the exercise URL
 // to the worker. Reply only from the isolated script on a live solution page.
 chrome.runtime.onMessage.addListener((m,s,reply)=>{
  if(s.id===chrome.runtime.id&&m?.action==='studySolutionURL')reply(isSolutionPage()?location.href:null);
 });
-const solutionKey=(page=location)=>standalone(page)?page.pathname+'?'+(new URLSearchParams(page.search).get('questionIds')||''):page.pathname;
+// Search uses an opaque key and a single questionId. Share the regular
+// question cache by ID without saving the opaque URL as a navigation link.
+function solutionKey(page=location){
+ if(!standalone(page))return page.pathname;
+ const params=new URLSearchParams(page.search);
+ if(page.pathname.startsWith('/ti/view/questions/key/')){
+  const ids=params.getAll('questionId');
+  if(ids.length===1&&/^\d{1,20}$/.test(ids[0]))return '/ti/view/questions/solution?'+ids[0];
+  return page.pathname;
+ }
+ return page.pathname+'?'+(params.get('questionIds')||'');
+}
 const mounted=new Map(),stemSel='.question-choice-container > app-format-html';
 const stable=x=>x?.textContent?.trim()||'';
 const txt=x=>x?.innerText?.trim()||'';

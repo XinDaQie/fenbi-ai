@@ -1,13 +1,14 @@
 function solutionSender(url){
  if(!url)return false;
  const {origin,pathname}=new URL(url);
- return origin==='https://spa.fenbi.com'&&(pathname.startsWith('/ti/exam/solution/')||/^\/ti\/view\/questions\/solution\/?$/.test(pathname));
+ return origin==='https://spa.fenbi.com'&&(pathname.startsWith('/ti/exam/solution/')||/^\/ti\/view\/questions\/(?:solution|key\/[\w~-]+)\/?$/.test(pathname));
 }
 // An exercise can turn into a solution via pushState without a new document.
 // Ask that exact document for its current route, never the parent or another tab.
 async function currentSolution(s){
  const solution=solutionSender(s.url);
- if(solution&&s.frameId===0)return s.url;
+ // A search tab can switch questions without replacing its document.
+ if(solution&&s.frameId===0&&s.url.startsWith('https://spa.fenbi.com/ti/exam/solution/'))return s.url;
  if(!solution&&!s.url?.startsWith('https://spa.fenbi.com/ti/exam/exercise/'))return;
  if(!s.documentId||s.tab?.id==null)return;
  try{
@@ -24,8 +25,13 @@ function settingsSender(url){
 function cacheAddress(raw,path){
  const u=new URL(raw),params=new URLSearchParams();
  if(!solutionSender(raw)||u.username||u.password)return;
- const route=u.pathname.replace(/\/$/,'');
- if(route==='/ti/view/questions/solution'){
+ let route=u.pathname.replace(/\/$/,'');
+ if(route.startsWith('/ti/view/questions/key/')){
+  const ids=u.searchParams.getAll('questionId');
+  route='/ti/view/questions/solution';
+  if(ids.length!==1||!/^\d{1,20}$/.test(ids[0])||path!==route+'?'+ids[0])return;
+  params.set('questionIds',ids[0]);
+ }else if(route==='/ti/view/questions/solution'){
   const ids=u.searchParams.get('questionIds')||'';
   if(path!==u.pathname+'?'+ids||!/^[\w~-]+(?:,[\w~-]+)*$/.test(ids))return;
   params.set('questionIds',ids);
@@ -47,6 +53,7 @@ async function cacheMessage(m,url){
  }else if(action!=='cacheClear'&&action!=='cacheInfo'){
   if(action!=='cacheRemoveAnswer'&&(await chrome.storage.local.get('analysisCache')).analysisCache===false)return {disabled:true};
   request.url=cacheAddress(url,m.path);
+  if(!request.url&&action==='cacheIndex'&&new URL(url).pathname.startsWith('/ti/view/questions/key/'))return {disabled:true};
   if(!request.url)return {error:'当前链接无法定位试卷，未使用缓存。'};
   if(action!=='cacheIndex')Object.assign(request,{number:String(m.number),digest:m.digest});
   if(action==='cacheWrite'||action==='cacheRemoveAnswer')request.ifVersion=m.ifVersion;

@@ -10,16 +10,17 @@ const studyReading=(()=>{
  return {fonts,normalize,apply,hideTimer,async load(){return normalize((await chrome.storage.local.get('studyReading')).studyReading)}};
 })();
 
-// Fenbi Classroom keeps the exercise and its solution in the same frame.
-// Only enable embedded pages directly inside the official classroom.
+// Classroom and pre-class exercises share the same embedded question app.
+// Allow only a direct child of either official HTTPS parent.
 const studyFrameAllowed=window===window.top||
- (window.parent===window.top&&location.ancestorOrigins?.[0]==='https://pc.fenbi.com');
+ (window.parent===window.top&&['https://pc.fenbi.com','https://www.fenbi.com'].includes(location.ancestorOrigins?.[0]));
+const studyQuestionPath=path=>/^\/ti\/view\/questions\/(?:solution|key\/[\w~-]+)\/?$/.test(path);
 if(location.protocol==='https:'&&studyFrameAllowed){
  let hide=studyReading.hideTimer(),reading,active=false;
  function sync(){
   const root=document.documentElement;if(!root)return;
   const exercise=location.pathname.startsWith('/ti/exam/exercise/');
-  active=exercise||/^\/ti\/view\/questions\/solution\/?$/.test(location.pathname)||location.pathname.startsWith('/ti/exam/solution/');
+  active=exercise||studyQuestionPath(location.pathname)||location.pathname.startsWith('/ti/exam/solution/');
   root.classList.toggle('fs-exercise',exercise&&hide);
   root.toggleAttribute('data-lite-reading',active&&!!reading);
   root.toggleAttribute('data-lite-font',active&&!!studyReading.fonts[reading?.font]);
