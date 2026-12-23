@@ -85,6 +85,16 @@ function mockNative(){
         }
         if(m.action!=='analyze')throw Error('Unexpected port: '+m.action);
         self.calls++;
+        if(self.comparisonCase){
+          self.sentAnswer = m.question.fenbiReference?.answer;
+          const {independentAnswer,comparison} = self.comparisonCase;
+          const choices = {};
+          for(const [key] of m.question.options){
+            choices[key] = {verdict:key===independentAnswer?'正确':'错误',why:'用于检查答案核对。'};
+          }
+          const lesson = {idea:'模拟解析。',independentAnswer,comparison,choices};
+          return queueMicrotask(()=>respond({model:'mock',lesson}));
+        }
         const lesson = {
           idea:'比较时间单位的换算。分析第'+self.calls+'次',ideaFocus:'时间单位的换算',independentAnswer:'A',
           choices:{
@@ -192,7 +202,80 @@ async function check(context){
   assert.deepEqual(await worker.evaluate(()=>self.lookups),[solution,solution,regular,regular]);
   await checkReview(page,worker);
   await checkSwitch(page,worker);
+  await checkJudgements(page,worker);
   assert.deepEqual(errors,[]);
+}
+
+async function checkJudgements(page,worker){
+  const tick = '<svg class="true-false-icon" viewBox="0 0 15 12"><path d="M1 6 L6 11 L14 1"/></svg>';
+  const cross = '<svg class="true-false-icon" viewBox="0 0 12 12"><path d="M1 1 L11 11"/><path d="M11 1 L1 11"/></svg>';
+  const other = '<svg class="true-false-icon" viewBox="0 0 16 16"><path d="M1 1L5 0Z"/></svg>';
+  const same = {referenceAnswer:'B',status:'same'};
+  const unknown = {referenceAnswer:'',status:'unknown'};
+  const cases = [
+    // name, official markup, AI answer, model comparison, badge, reference sent to model
+    ['cross',cross,'B',same,'一致','B'],
+    ['search',cross,'B',unknown,'一致','B'],
+    ['tick',tick,'A',undefined,'一致','A'],
+    ['tick-wrong',tick,'B',same,'不一致','A'],
+    ['cross-wrong',cross,'A',unknown,'不一致','B'],
+    ['reason-conflict',cross,'B',{status:'different',difference:'依据有分歧'},'不一致','B'],
+    ['no-data','','B',unknown,'未核对',undefined],
+    ['unknown-icon',other,'A',unknown,'未核对',undefined],
+    ['no-ai',tick,'',unknown,'未核对','A'],
+    ['unknown-ai',cross,'不确定',unknown,'未核对','B'],
+    ['two-icons',tick+cross,'A',unknown,'未核对',undefined],
+    ['letter','B','错误',unknown,'一致','B'],
+    ['mark','√','对',undefined,'一致','A'],
+    ['check','✔️',true,unknown,'一致','A'],
+    ['times','✕',false,unknown,'一致','B'],
+    ['false','×','B（错误）',unknown,'一致','B'],
+    ['aria','<svg aria-label="正确"></svg>','正确',unknown,'一致','A'],
+    ['late','','B',unknown,'未核对',undefined],
+    ['ordinary-unknown','A','A',unknown,'未核对','A'],
+    ['ordinary-same','B','B',same,'一致','B'],
+    ['ordinary-diff','B','A',same,'不一致','B']
+  ];
+  function judgement(answer){
+    return `<section class="ti-container">
+      <div class="title-left"><span class="title-index">1.</span> 判断题</div>
+      <div class="question-choice-container"><app-format-html>一小时等于十分钟。（ ）</app-format-html>
+        <div class="choice-radio"><span class="input-radio true"></span><div class="input-text">正确</div></div>
+        <div class="choice-radio"><span class="input-radio false"></span><div class="input-text">错误</div></div>
+      </div>
+      <app-solution-overall>
+        <span class="correct-answer">${answer}</span>
+        <span class="your-answer wrong-answer">${cross}</span>
+        <span class="error-prone wrong-answer">${tick}</span>
+      </app-solution-overall>
+    </section>`;
+  }
+  const badge = page.locator('.summary .match');
+  const counts = () => worker.evaluate(()=>[self.calls,self.cacheMessages.filter(m=>m.action==='cacheWrite').length]);
+  for(const [name,markup,independentAnswer,comparison,expected,reference] of cases){
+    await worker.evaluate(v=>{self.comparisonCase=v},{independentAnswer,comparison});
+    const url = name==='search' ? spa+'/ti/view/questions/key/sample?questionId=202' : spa+'/ti/exam/solution/'+name;
+    pages.set(url,name.startsWith('ordinary-') ? card.replace('correct-answer">A','correct-answer">'+markup) : judgement(markup));
+    await page.goto(url);
+    await page.locator('fenbi-study-action .go').click();
+    await page.locator('.statsText').filter({hasText:'本题已缓存'}).waitFor({state:'attached'});
+    assert.equal(await badge.innerText(),expected,name);
+    assert.equal(await worker.evaluate(()=>self.sentAnswer),reference,name);
+    assert.equal(await page.locator('.difference').count(),Number(expected==='不一致'),name);
+    const before = await counts();
+    await page.reload();
+    await badge.waitFor();
+    assert.equal(await badge.innerText(),expected,name+' 缓存恢复');
+    if(name==='search')assert.match(await badge.getAttribute('title'),/仅核对选项/);
+    if(name==='late'){
+      await page.locator('.correct-answer').evaluate((el,svg)=>{el.innerHTML=svg},cross);
+      await page.locator('.match').filter({hasText:/^一致$/}).waitFor();
+      assert.equal(await page.locator('.choiceReason').count(),2);
+    }
+    assert.deepEqual(await counts(),before,name+' 不重复请求或写入');
+  }
+  await worker.evaluate(()=>{delete self.comparisonCase});
+  console.log('PASS 判断题勾叉、延迟加载、答案分歧、旧缓存和普通单选题，共 '+cases.length+' 组');
 }
 
 async function checkSwitch(page,worker){

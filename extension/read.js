@@ -528,10 +528,15 @@ function showEvidence(summary,group,d,material,images){
 }
 
 function answerKey(value,q){
+ if(q.type==='判断题'&&typeof value==='boolean')return value?'A':'B';
  if(Array.isArray(value))value=value.join('');
  if(typeof value!=='string')return '';
  let key=value.normalize('NFKC').toUpperCase().replace(/^\s*(?:正确答案|答案)\s*:?/,'').replace(/[\s、,;，]+/g,'');
- if(q.type==='判断题')key=({'正确':'A','错误':'B','对':'A','错':'B','√':'A','×':'B'})[key]||key;
+ if(q.type==='判断题'){
+  key=key.replace(/[\uFE0E\uFE0F\u200B]/g,'');
+  if(/^(?:正确|对|TRUE|[√✓✔]|A\((?:正确|对)\))$/.test(key))return 'A';
+  if(/^(?:错误|错|FALSE|[×✕✖✗✘X]|B\((?:错误|错)\))$/.test(key))return 'B';
+ }
  if(!/^[A-Z]+$/.test(key)||[...key].some(k=>!q.options.some(o=>o[0]===k)))return '';
  key=[...new Set(key)].sort().join('');
  return q.type==='多选题'||key.length===1?key:'';
@@ -570,8 +575,26 @@ function choiceNote(shadow,opt,key,info,official,independent,negative){
  if(/(?:正确做法|正确表述|说法正确|表述正确|本身正确)/.test(verdict))return false;
  return negative?good:!good;
 }
+function referenceKey(card,q){
+ const selector=q.type==='判断题'?'.correct-answer:not(.error-prone,.your-answer)':'.correct-answer';
+ const el=card.querySelector('app-solution-overall '+selector);
+ const key=answerKey(stable(el),q);
+ if(!el||q.type!=='判断题'||key)return key;
+ // Fenbi draws its tick and cross without any text. Only inspect the
+ // official answer cell, never the student's answer or the distractor.
+ const icons=el.querySelectorAll('svg');
+ if(icons.length>1)return '';
+ const icon=icons[0];
+ const label=answerKey(el.getAttribute('aria-label')||icon?.getAttribute('aria-label'),q);
+ if(label||!icon?.matches('.true-false-icon'))return label;
+ const box=icon.getAttribute('viewBox')?.trim().split(/[\s,]+/).map(Number).join(' ');
+ const strokes=icon.querySelectorAll('path[d]:not([d=""])').length;
+ if(box==='0 0 15 12'&&strokes===1)return 'A';
+ if(box==='0 0 12 12'&&strokes===2)return 'B';
+ return '';
+}
 function fenbiReference(card,q){
- const answer=answerKey(stable(card.querySelector('app-solution-overall .correct-answer')),q);
+ const answer=referenceKey(card,q);
  const section=card.querySelector('[id^="section-solution-"]')?.cloneNode(true);
  let explanation='';
  if(section){
@@ -590,10 +613,16 @@ function showComparison(head,summary,reference,lesson,q){
  const text=v=>typeof v==='string'?v.trim():'';
  const mismatch=!!(reference&&ai&&official&&ai!==official);
  const conflict=mismatch||!!(reference&&check?.status==='different'&&text(check.difference));
- const agreed=!conflict&&ai&&official&&ai===official&&check?.status==='same';
- const badge=add(head,'span',conflict?'不一致':agreed?'一致':'未核对','match'+(conflict?' diff':agreed?'':' unknown'));
+ // Older judgements often have an AI answer and an unknown comparison
+ // because the reference was an icon. We can check the options locally.
+ const local=q.type==='判断题'&&reference?.answer&&(!check?.status||check.status==='unknown');
+ const agreed=!conflict&&ai&&ai===official&&(check?.status==='same'||local);
+ const badge=head.querySelector('.match')||add(head,'span');
+ badge.textContent=conflict?'不一致':agreed?'一致':'未核对';
+ badge.className='match'+(conflict?' diff':agreed?'':' unknown');
  const pair=ai&&official?`AI 初判 ${ai} · 粉笔 ${official}`:'';
- badge.title=!reference?'未读取到粉笔答案或解析':(pair||'缺少可核对的答案')+(reference.explanation?'':'（仅核对选项）');
+ badge.title=!reference?'未读取到粉笔答案或解析':(pair||'缺少可核对的答案')+(reference.explanation&&!local?'':'（仅核对选项）');
+ summary.querySelector(':scope > .difference')?.remove();
  if(!conflict)return;
  const note=add(summary,'div','','difference');
  if(pair)add(note,'b',pair);
@@ -1643,7 +1672,13 @@ function mount(card,stem,number){
   const evidence=question.material?showEvidence(body,state.group,d,question.material,images):null;
   if(math)mathText(body,d.idea);else explanation(body,d.idea,d.ideaFocus,true);
   modelBadge(head,search.model,'分析模型');
-  showComparison(head,body,search.reference,d,question);
+  const judge=question.type==='判断题';
+  let reference=search.reference;
+  if(judge&&!reference?.answer){
+   const answer=referenceKey(card,question);
+   if(answer)reference={...reference,answer};
+  }
+  showComparison(head,body,reference,d,question);
   const statsGroup=analysisStats(head,card,!!record,images,time,search.usage,search.byNumber);
   addSources(body,search);
   const again=button(head,'重新分析',redo,'again');
@@ -1651,18 +1686,34 @@ function mount(card,stem,number){
   const clear=button(head,'清空分析',clearLesson,'removeItem');
   clear.title='清空本题的 AI 分析、追问、演示和缓存';
   const errors=[];
+  let refreshJudge;
   if(!math){
-   const official=search.reference?.answer,independent=answerKey(d.independentAnswer,question);
+   const official=reference?.answer,independent=answerKey(d.independentAnswer,question);
+   const pending=judge&&!official?[]:null;
    const prompt=question.sentences.map(s=>s.text).join('').replace(/\s+/g,'');
    const negative=question.type!=='判断题'&&(/(?:错误|不正确|不符合|不属于|不包括|不恰当|有误)的(?:是|有|一项|选项|说法|做法)?(?:[（(？?。]|$)/.test(prompt)||
     answers.some(info=>/应选[（(].*错误|不选[（(].*正确/.test(info.verdict)));
    const matching=/对应|搭配|配对|匹配/.test(prompt);
    optionRows(stem).forEach((opt,i)=>{
-    const info=answers[i],wrong=choiceNote(insert(opt),opt,question.options[i][0],info,official,independent,negative);
+    const info=answers[i],shadow=insert(opt),key=question.options[i][0];
+    const wrong=choiceNote(shadow,opt,key,info,official,independent,negative);
+    pending?.push({shadow,opt,key,info});
     if(wrong&&question.type!=='判断题'&&(record||info.errorQuotes?.length)){
      errors.push({opt,info,matching,legacy:!!record});
     }
    });
+   // A cached lesson may render before Fenbi inserts the answer icon.
+   // Update just the comparison and choice colours on the next page scan.
+   if(pending)refreshJudge=()=>{
+    const answer=referenceKey(card,question);
+    if(!answer)return;
+    state.refreshJudge=null;
+    showComparison(head,body,{...reference,answer},d,question);
+    for(const {shadow,opt,key,info} of pending){
+     shadow.replaceChildren();
+     choiceNote(shadow,opt,key,info,answer,independent,false);
+    }
+   };
   }
   delete d.scene;
   if(d.isFigureReasoning===true)question.isFigureReasoning=true;
@@ -1680,6 +1731,7 @@ function mount(card,stem,number){
   for(const host of state.parts)host.remove();
   state.parts=parts.map(({anchor,host})=>{anchor.after(host);return host});
   state.evidence?.dispose();state.evidence=evidence;
+  state.refreshJudge=refreshJudge;
   state.statsGroup=statsGroup;state.notes=notes;state.figures=figures;expandBody(true);
   return {slot,again,clear,problem};
  }
@@ -1753,7 +1805,7 @@ function mount(card,stem,number){
     state.choiceInk?.dispose();state.choiceInk=null;
     state.evidence?.dispose();state.evidence=state.notes=state.figures=state.motion=null;
     for(const host of state.parts)host.remove();
-    state.parts=[];state.statsGroup=state.promptEditor=null;state.requestStats?.clear();box.replaceChildren();turns.length=versions.length=0;
+    state.parts=[];state.refreshJudge=state.statsGroup=state.promptEditor=null;state.requestStats?.clear();box.replaceChildren();turns.length=versions.length=0;
     saved=question=meta=sessionAtRender=contentDigest=currentDigest=undefined;
     images=[];aliases=[];cached=unmatched=storedDigest=recordVersion='';readFailed=conflict=checkedRecord=false;
    }catch(e){
@@ -2673,7 +2725,10 @@ function scan(){
   const old=mounted.get(r.c),stem=r.c.querySelector(stemSel);r.text=stable(stem);
   const before=report?.byNumber.get(r.n);
   if(old)placeAction(r.c,old.action.host);
-  if(old&&before===r.c&&old.stem===stem&&old.text===r.text&&old.group===groupFor(r.c)&&old.matches()&&old.action.host.isConnected&&(!old.panel||old.panel.host.isConnected)&&old.parts.every(e=>e.isConnected))keep.add(r.c);
+  if(old&&before===r.c&&old.stem===stem&&old.text===r.text&&old.group===groupFor(r.c)&&old.matches()&&old.action.host.isConnected&&(!old.panel||old.panel.host.isConnected)&&old.parts.every(e=>e.isConnected)){
+   old.refreshJudge?.();
+   keep.add(r.c);
+  }
  }
  if(report?.host.isConnected&&rows.length===report.rows.length&&keep.size===rows.length&&rows.every((r,i)=>r.n===report.rows[i].n&&r.result===report.rows[i].result&&categories.get(r.c)===report.categories.get(r.c))){
   markTimes(rows,categories,report.buttons);
