@@ -289,6 +289,10 @@ const inlineCSS=`
 article{background:#f4f9f9;border-color:#d4e6e6}textarea{background:#ffffffbf;border-color:#accdd9}
 .reason,.marginNote{padding:5px 10px;border-radius:2px 8px 8px 2px;border-left:2px solid #64b6ba;background:linear-gradient(100deg,#e4f6f5bb,#edf4fc75);color:#314e5e}
 .reason b,.marginNote b{color:#086d79}.brief:not(:empty){padding:6px 10px}.marginNote:hover{background:#d9f3f2}
+.choiceReason{overflow-wrap:anywhere;line-height:1.55;color:var(--fs-reason)}
+.choiceReason :is(b,strong,.inline-math,.equation){color:inherit}
+.choiceReason b{margin-right:10px;color:var(--fs-ink)}
+.solveKey{text-decoration:underline solid #08a7e8 2px;text-underline-offset:.19em;text-decoration-skip-ink:none}
 
 :host(fenbi-study-note),:host(fenbi-study-panel){display:block;width:100%}
 `;
@@ -317,6 +321,57 @@ function addSources(parent,result){
 function mathText(parent,text,cls=''){
  const p=add(parent,'p','',cls);
  renderInline(p,text,cls!=='ask');
+}
+// Older answers have no focus fields. Prefer a short, explicit rule or
+// contrast over marking generic verdicts or an arbitrary part of a sentence.
+function existingFocus(text,summary){
+ const chunks=text.split(/[，,。；;！!？?\n]/).map(t=>t.trim()).filter(Boolean);
+ const short=t=>t.length>=2&&t.length<=18&&!t.includes('\uFFFC');
+ if(summary){
+  const rule=chunks.find(t=>short(t)&&/以.{1,8}为|取决于|关键在|核心是|前提是|只有.+才|必须|应当/.test(t));
+  if(rule)return rule;
+  return text.match(/[“「]([^”」]{2,18})[”」]/)?.[1];
+ }
+ for(const chunk of chunks.reverse()){
+  const contrast=chunk.match(/(?:而非|并非|不是|而不是|不能|不属于|没有|并不|不具备|无需|只能|不构成|不等于|不得).{1,14}$/)?.[0];
+  if(contrast&&short(contrast))return contrast;
+  const match=chunk.match(/(?:符合|满足|体现)(?:了)?(?:题干|题目|上述|本题)(?:中的|的|所示的)?(.{2,16})$/)?.[1];
+  if(match&&short(match)&&!/^(?:条件|要求|逻辑|关系|逻辑关系|含义|意思|描述)$/.test(match)&&!chunk.includes('不符合'))return match;
+  const concept=chunk.match(/(?:属于|是|为)(?:.{1,10}的)?([^的是为]{1,8}(?:关系|材料|作用|条件|职能|原则|依据|特征|来源))$/)?.[1];
+  if(concept&&short(concept))return concept;
+ }
+}
+// Underline one exact span in the already rendered explanation. The source
+// text, original question, option error ranges and formula nodes stay intact.
+function explanation(parent,text,focus,summary=false){
+ const el=add(parent,summary?'p':'span');
+ renderInline(el,text);
+ const nodes=[];
+ let plain='';
+ function collect(node){
+  if(node.nodeType===3){
+   if(node.length)nodes.push({node,start:plain.length});
+   plain+=node.data;
+  }else if(node.matches('strong,b')){
+   for(const child of node.childNodes)collect(child);
+  }else plain+='\uFFFC';
+ }
+ for(const child of el.childNodes)collect(child);
+ if(focus===undefined)focus=el.querySelector('strong')?.textContent||existingFocus(plain,summary);
+ if(typeof focus!=='string')return;
+ const quote=focus.trim();
+ if(quote.length<2||quote.length>18||/[\uFFFC\n。！？；]/.test(quote)||
+    !/[\p{L}\p{N}]/u.test(quote)||/^(?:正确|错误|应选|不选|故选[A-Z]+|符合题意|不符合题意|符合题干关系|不符合题干关系)$/.test(quote))return;
+ const at=plain.indexOf(quote),end=at+quote.length;
+ if(at<0||plain.indexOf(quote,at+1)!==-1||plain.trim().replace(/[。；.!！?？]$/,'')===quote)return;
+ for(const {node,start} of nodes){
+  const lo=Math.max(0,at-start),hi=Math.min(node.length,end-start);
+  if(hi<=lo)continue;
+  if(hi<node.length)node.splitText(hi);
+  const part=lo?node.splitText(lo):node;
+  const line=document.createElement('span');line.className='solveKey';
+  part.replaceWith(line);line.append(part);
+ }
 }
 function renderInline(p,text,bold=true){
  text=String(text??'');
@@ -465,6 +520,40 @@ function answerKey(value,q){
  if(!/^[A-Z]+$/.test(key)||[...key].some(k=>!q.options.some(o=>o[0]===k)))return '';
  key=[...new Set(key)].sort().join('');
  return q.type==='多选题'||key.length===1?key:'';
+}
+// Colour by the answer to select, independently of the student's selection.
+// In a negative question a false statement can be the answer to select.
+function choiceNote(shadow,opt,key,info,official,independent,negative){
+ const marker=opt.querySelector('.input-radio,.input-checkbox');
+ const picked=!!marker?.matches('.correct,.wrong');
+ const verdict=info.verdict.trim();
+ const choice=/^(应选|当选|入选|不选|不应选|排除)(?:$|[，。、（(\s])/.exec(verdict)?.[1];
+ const good=official?official.includes(key):
+  marker?.matches('.correct,.correctLost')?true:marker?.matches('.wrong')?false:
+  independent?independent.includes(key):
+  choice?/^(应选|当选|入选)$/.test(choice):
+  negative?null:verdict==='正确'?true:verdict==='错误'?false:null;
+ let label=verdict;
+ if(good!==null){
+  shadow.host.dataset.fsChoice=good?'right':'wrong';
+  shadow.host.toggleAttribute('data-fs-picked',picked);
+  const action=good?'应选':'不选';
+  if(official&&independent&&official.includes(key)!==independent.includes(key)){
+   label=action+'（AI 初判为'+verdict+'）';
+  }else if(negative||choice){
+   label=choice&&verdict.startsWith(action)?verdict:action;
+  }else if(verdict!==(good?'正确':'错误')){
+   label=action+'（'+verdict+'）';
+  }
+ }
+ const reason=add(shadow,'div','',good===null?'reason':'choiceReason');
+ add(reason,'b',key+' · '+label);
+ explanation(reason,info.why,info.whyFocus);
+ // In a "select the incorrect statement" question the green options contain
+ // the factual errors. Never mark a disputed choice as definitely wrong.
+ if(good===null||official&&independent&&official.includes(key)!==independent.includes(key))return false;
+ if(/(?:正确做法|正确表述|说法正确|表述正确|本身正确)/.test(verdict))return false;
+ return negative?good:!good;
 }
 function fenbiReference(card,q){
  const answer=answerKey(stable(card.querySelector('app-solution-overall .correct-answer')),q);
@@ -1176,7 +1265,7 @@ function mount(card,stem,number){
  state.dispose=()=>{
   if(materialSelection.get(state.group)===state)materialSelection.delete(state.group);
   state.controller.abort();state.dock?.();state.dockFollow?.();state.images?.disconnect();state.evidence?.dispose();
-  state.notes?.dispose();state.figures?.dispose();state.motion?.dispose();panel?.host.remove();
+  state.choiceInk?.dispose();state.notes?.dispose();state.figures?.dispose();state.motion?.dispose();panel?.host.remove();
   for(const part of [action.host,...state.parts])part.remove();
  };
  function selectMaterial(){
@@ -1307,7 +1396,7 @@ function mount(card,stem,number){
    contentDigest??=await lessonIdentity(question,images);
    if(write!==revision||paperCache!==session||solutionKey()!==session.path||mounted.get(card)!==state||!state.matches())return;
    const lesson={};
-   for(const key of ['idea','quantity','choices','marks','imageMarks','image_marks','basis','quote','figure','materialMarks','materialFigures','isFigureReasoning','comparison','independentAnswer']){
+   for(const key of ['idea','ideaFocus','quantity','choices','marks','imageMarks','image_marks','basis','quote','figure','materialMarks','materialFigures','isFigureReasoning','comparison','independentAnswer']){
     if(saved[key]!==undefined)lesson[key]=saved[key];
    }
    const record=originalRecord?{...originalRecord}:{lesson,meta,turns,scenes:versions.map(v=>v.scene),captions:versions.map(v=>v.caption),
@@ -1480,8 +1569,12 @@ function mount(card,stem,number){
    on=materialSelection.get(state.group)===state;
   }
   state.show=on;
-  for(const x of [...state.parts,panel.host])x.style.display=on?'block':'none';
+  for(const x of [...state.parts,panel.host]){
+   x.style.display=on?'block':'none';
+   if(x!==panel.host)x.hidden=!on;
+  }
   state.evidence?.show(on&&!state.analysisFolded);
+  state.choiceInk?.show(on);
   state.syncVisuals();
   go.textContent=go.disabled?'分析中':saved?(on?'收起分析':'查看分析'):idleLabel();
   go.setAttribute('aria-expanded',String(on));
@@ -1539,7 +1632,7 @@ function mount(card,stem,number){
    state.evidence?.show(state.show&&open);
   }
   const evidence=question.material?showEvidence(body,state.group,d,question.material,images):null;
-  mathText(body,d.idea);
+  if(math)mathText(body,d.idea);else explanation(body,d.idea,d.ideaFocus,true);
   modelBadge(head,search.model,'分析模型');
   showComparison(head,body,search.reference,d,question);
   const statsGroup=analysisStats(head,card,!!record,images,time,search.usage,search.byNumber);
@@ -1548,7 +1641,20 @@ function mount(card,stem,number){
   again.title='重新分析本题，保留追问和演示';
   const clear=button(head,'清空分析',clearLesson,'removeItem');
   clear.title='清空本题的 AI 分析、追问、演示和缓存';
-  if(!math)optionRows(stem).forEach((opt,i)=>{const key=question.options[i][0],info=answers[i];const row=add(insert(opt),'div','','reason');add(row,'b',`${key} · ${info.verdict}`);if(opt.querySelector(':is(.input-radio,.input-checkbox):is(.correct,.wrong)'))add(row,'small','你选的');renderInline(add(row,'span'),info.why||'')});
+  const errors=[];
+  if(!math){
+   const official=search.reference?.answer,independent=answerKey(d.independentAnswer,question);
+   const prompt=question.sentences.map(s=>s.text).join('').replace(/\s+/g,'');
+   const negative=question.type!=='判断题'&&(/(?:错误|不正确|不符合|不属于|不包括|不恰当|有误)的(?:是|有|一项|选项|说法|做法)?(?:[（(？?。]|$)/.test(prompt)||
+    answers.some(info=>/应选[（(].*错误|不选[（(].*正确/.test(info.verdict)));
+   const matching=/对应|搭配|配对|匹配/.test(prompt);
+   optionRows(stem).forEach((opt,i)=>{
+    const info=answers[i],wrong=choiceNote(insert(opt),opt,question.options[i][0],info,official,independent,negative);
+    if(wrong&&question.type!=='判断题'&&(record||info.errorQuotes?.length)){
+     errors.push({opt,info,matching,legacy:!!record});
+    }
+   });
+  }
   delete d.scene;
   if(d.isFigureReasoning===true)question.isFigureReasoning=true;
   if(question.isFigureReasoning){
@@ -1560,6 +1666,7 @@ function mount(card,stem,number){
   const figures=!question.isFigureReasoning&&Array.isArray(marks)&&marks.length?
    pictureNotes(images,imageNodes,marks,()=>report?.byNumber.get(report.selected)===card):null;
   if(figures)d.imageMarks=marks;
+  state.choiceInk?.dispose();state.choiceInk=choiceErrorInk(errors);
   state.notes?.dispose();state.figures?.dispose();
   for(const host of state.parts)host.remove();
   state.parts=parts.map(({anchor,host})=>{anchor.after(host);return host});
@@ -1634,6 +1741,7 @@ function mount(card,stem,number){
     state.dock?.();state.dockFollow?.();followField=null;
     show(false);
     state.notes?.dispose();state.figures?.dispose();state.motion?.dispose();
+    state.choiceInk?.dispose();state.choiceInk=null;
     state.evidence?.dispose();state.evidence=state.notes=state.figures=state.motion=null;
     for(const host of state.parts)host.remove();
     state.parts=[];state.statsGroup=state.promptEditor=null;state.requestStats?.clear();box.replaceChildren();turns.length=versions.length=0;

@@ -1,5 +1,82 @@
 // Notes are anchored to DOM ranges. Never split or replace Fenbi text nodes.
 let studyTextMeasure;
+// Older cached lessons have no quotes. Only use a single, explicit correction
+// or a visibly delimited pair in a correspondence question.
+function cachedChoiceErrors(text,why,matching){
+ const pair=text.split(/—+|–+|-{2,}|→|↔|⇔/);
+ if((matching||/对应错误|对应有误|搭配错误|配对错误/.test(why))&&pair.length===2&&
+    pair.every(s=>s.length>=2&&s.length<=24&&!/[，；。]/.test(s)))return pair;
+ const candidates=new Set();
+ for(const m of why.matchAll(/(?:错误在于|错在|误将|误把|应将|并非|而非|而不是|不是指|不应是|不能是)(?:均|都|全部)?[“「‘"]?([^，。；、：！？”」’"（）,;!?]{2,32})/g)){
+  const quote=m[1].split(/改为|改成|写成|说成|误作|错当成|当成|视为|当作/)[0].replace(/^由(?=.{3})/,'');
+  if(quote.length>=2&&text.includes(quote))candidates.add(quote);
+ }
+ for(const m of why.matchAll(/[“「‘"]([^”」’"]{2,24})[”」’"](?:是错误的|错误|有误|应改为|应为|不正确)/g)){
+  if(text.includes(m[1]))candidates.add(m[1]);
+ }
+ for(const m of why.matchAll(/(?:^|[，。；])([^，。；：]{2,18})(?:不是|无权|不具有|不具备)/g)){
+  if(text.includes(m[1]))candidates.add(m[1]);
+ }
+ return candidates.size===1?[...candidates]:[];
+}
+function choiceErrorRanges({opt,info,matching,legacy}){
+ const body=opt.querySelector('.input-text')||opt.querySelector('app-format-html');
+ if(!body)return [];
+ const clean=s=>typeof s==='string'?s.replace(/[\s\u200b\ufeff]/g,''):'';
+ const pos=[];
+ let text='';
+ function walk(n){
+  if(n.nodeType===3){
+   for(let i=0;i<n.length;i++)if(clean(n.data[i])){pos.push([n,i]);text+=n.data[i]}
+  }else if(n.nodeType===1){
+   if(n.matches('img,svg,math,canvas,.katex,mjx-container,script,style,button,input,[hidden],.input-radio,.input-checkbox')){
+    text+='\uFFFC';pos.push(null);
+   }else for(const child of n.childNodes)walk(child);
+  }
+ }
+ walk(body);
+ const raw=info.errorQuotes;
+ const quotes=Array.isArray(raw)?raw:legacy&&raw===undefined?
+  cachedChoiceErrors(text,clean(info.why).replace(/\*\*/g,''),matching):[];
+ if(!quotes.length||quotes.length>2)return [];
+ const ranges=[],used=[];
+ for(const item of quotes){
+  const q=clean(item),at=text.indexOf(q),end=at+q.length;
+  // Ambiguous, reworded or overlapping fragments are unsafe to highlight.
+  if(!q||q.length>24||!/[a-z0-9\p{Script=Han}]/iu.test(q)||q.includes('\uFFFC')||
+     at<0||text.indexOf(q,at+1)>=0||used.some(([a,b])=>at<b&&end>a)||
+     q.replace(/[。；，、.!?！？]+$/,'')===text.replace(/[。；，、.!?！？]+$/,''))return [];
+  const range=new Range(),last=pos[end-1];
+  range.setStart(...pos[at]);range.setEnd(last[0],last[1]+1);
+  if(clean(range.toString())!==q)return [];
+  ranges.push(range);used.push([at,end]);
+ }
+ return ranges;
+}
+// A single document-wide Highlight can hold ranges from many open cards.
+// Each lesson owns only its ranges; never wrap or replace Fenbi's text.
+function choiceErrorInk(items){
+ if(!items.length||!globalThis.CSS?.highlights||!globalThis.Highlight)return null;
+ const registry=CSS.highlights,key='fenbi-study-choice-error';
+ let visible=false,ranges=[];
+ function refresh(){
+  let layer=registry.get(key);
+  if(layer)for(const range of ranges)layer.delete(range);
+  ranges=visible?items.flatMap(choiceErrorRanges):[];
+  if(ranges.length){
+   if(!layer){layer=new Highlight();registry.set(key,layer)}
+   for(const range of ranges)layer.add(range);
+  }else if(layer&&!layer.size)registry.delete(key);
+ }
+ const observer=new MutationObserver(refresh);
+ function show(on){
+  if(on===visible)return;
+  visible=on;observer.disconnect();
+  if(on)for(const {opt} of items)observer.observe(opt,{childList:true,subtree:true,characterData:true});
+  refresh();
+ }
+ return {show,dispose:()=>show(false)};
+}
 function stemNotes(stem,sentences,marks,summary){
  if(!Array.isArray(marks)||!marks.length)return null;
  const walker=document.createTreeWalker(stem,NodeFilter.SHOW_TEXT),pos=[],anchors=new Map();

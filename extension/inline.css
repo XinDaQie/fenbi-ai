@@ -8,6 +8,9 @@ fenbi-study-source{display:block;flex-basis:100%;width:100%;margin:4px 0 7px}
 fenbi-study-action{vertical-align:middle;flex:0 0 auto;margin-inline-start:8px}
 html[data-fs-lite-hide-card] app-answer-card{display:none!important}
 ::highlight(fenbi-study-material){background-color:#ffe69b;color:#493808;text-decoration:underline #c78617}
+::highlight(fenbi-study-choice-error){
+ color:#b21731;background-color:#ffb6bd63;text-decoration:underline solid #dd2740 2px;
+}
 img[data-fs-material-focus]{outline:2px solid #11877b!important;outline-offset:2px;box-shadow:0 0 0 5px #11877b20!important}
 app-solution-overall .overall-item[data-fs-lite-overtime]{background:#fff4e5!important;border-radius:8px}
 app-solution-overall [data-fs-lite-overtime] :is(.answer-time,.answer-time *,.overall-item-title){color:#a54608!important}
@@ -20,3 +23,73 @@ app-solution-overall [data-fs-lite-overtime] .answer-time::after{content:'超时
 /* On full papers keep the native toggle in its collapsed orientation without
    clicking every solution. Its original state takes over on the first click. */
 .ti-container .result-common-container[data-fs-lite-fold]>.toggle-btn:not(.toggle-btn-active){rotate:180deg}
+
+/* The existing note follows the native choice. Removing or hiding it restores
+   Fenbi's row without moving its nodes or changing the question fingerprint. */
+@media screen{
+ /* Resolve the smaller reading size on the parent before overriding --fs-size
+    on choices. Leave the question, explanation and original page untouched. */
+ html[data-lite-reading] .question-choice-container:has(> fenbi-study-note:not([hidden])){
+  --fs-review-size:max(14px,calc(var(--fs-size,18px) - 2px));
+ }
+ html[data-lite-reading] .question-choice-container:has(> fenbi-study-note:not([hidden])) :is(.choice-radio,.choice-checkbox){
+  --fs-size:var(--fs-review-size);
+ }
+ :is(.choice-radio,.choice-checkbox):has(+ fenbi-study-note[data-fs-choice]:not([hidden])),
+ fenbi-study-note[data-fs-choice]:not([hidden]){
+  --fs-ink:#087148;--fs-reason:#227052;--fs-line:#c7ead6;--fs-bg:#ebf9f0;
+  --fs-letter:#109763;
+  box-sizing:border-box!important;width:100%!important;max-width:100%!important;
+  border:1px solid var(--fs-line)!important;background:var(--fs-bg)!important;
+ }
+ :is(.choice-radio,.choice-checkbox):has(+ fenbi-study-note[data-fs-choice="wrong"]:not([hidden])),
+ fenbi-study-note[data-fs-choice="wrong"]:not([hidden]){
+  --fs-ink:#be303d;--fs-reason:#ac3544;--fs-line:#f8cfd5;--fs-bg:#fff0f2;
+  --fs-letter:#d94455;
+ }
+ :is(.choice-radio,.choice-checkbox):has(+ fenbi-study-note[data-fs-choice]:not([hidden])){
+  border-radius:12px 12px 0 0!important;border-bottom:0!important;
+  margin:0!important;padding:5px 14px 0!important;min-height:0!important;height:auto!important;
+  color:var(--fs-ink)!important;flex-basis:100%!important;
+ }
+ /* Remove Fenbi's answer-time hit area only while showing a choice note.
+    Keep the text in normal flow so long answers and images can grow. */
+ :is(.choice-radio,.choice-checkbox):has(+ fenbi-study-note[data-fs-choice]:not([hidden])) :is(.input-text,.input-radio,.input-checkbox,app-format-html){
+  margin-block:0!important;padding-block:0!important;min-height:0!important;
+ }
+ /* The live site also wraps the letter and text in a padded click target. */
+ :is(.choice-radio,.choice-checkbox):has(+ fenbi-study-note[data-fs-choice]:not([hidden])) :has(> :is(.input-text,.input-radio,.input-checkbox,app-format-html)),
+ :is(.choice-radio,.choice-checkbox):has(+ fenbi-study-note[data-fs-choice]:not([hidden])) > :not(.input-radio,.input-checkbox,img,svg,canvas){
+  margin-block:0!important;padding-block:0!important;min-height:0!important;height:auto!important;
+ }
+ :is(.choice-radio,.choice-checkbox):has(+ fenbi-study-note[data-fs-choice]:not([hidden])) :is(.input-text,app-format-html) p:first-child{
+  margin-top:0!important;
+ }
+ :is(.choice-radio,.choice-checkbox):has(+ fenbi-study-note[data-fs-choice]:not([hidden])) :is(.input-text,app-format-html) p:last-child{
+  margin-bottom:0!important;
+ }
+ html[data-lite-reading] .question-choice-container :is(.choice-radio,.choice-checkbox):has(+ fenbi-study-note[data-fs-choice]:not([hidden])) :is(.input-text,app-format-html,.input-text p,app-format-html p,app-format-html span:not([class])):not([data-fs-study-lines],.katex *,mjx-container *){
+  line-height:1.4!important;
+ }
+ :is(.choice-radio,.choice-checkbox):has(+ fenbi-study-note[data-fs-choice]:not([hidden])) :is(.input-text,app-format-html,.input-text *,app-format-html *){
+  color:var(--fs-ink)!important;
+ }
+ :is(.choice-radio,.choice-checkbox):has(+ fenbi-study-note[data-fs-choice]:not([hidden])) :is(.input-radio,.input-checkbox):not(.true,.false){
+  box-sizing:border-box!important;width:26px!important;height:26px!important;min-width:26px!important;
+  flex:0 0 26px!important;line-height:24px!important;
+  color:var(--fs-ink)!important;border:1px solid var(--fs-line)!important;background-color:#ffffffad!important;
+ }
+ :is(.choice-radio,.choice-checkbox):has(+ fenbi-study-note[data-fs-picked]:not([hidden])) :is(.input-radio,.input-checkbox):not(.true,.false){
+  color:#fff!important;background-color:var(--fs-letter)!important;border-color:var(--fs-letter)!important;
+ }
+ fenbi-study-note[data-fs-choice]:not([hidden]){
+  border-radius:0 0 12px 12px!important;border-top:0!important;
+  margin:0 0 6px!important;padding:0 16px 5px 58px!important;
+ }
+ @media(max-width:620px){
+  :is(.choice-radio,.choice-checkbox):has(+ fenbi-study-note[data-fs-choice]:not([hidden])){
+   padding:5px 10px 0!important;
+  }
+  fenbi-study-note[data-fs-choice]:not([hidden]){padding:0 11px 5px!important}
+ }
+}

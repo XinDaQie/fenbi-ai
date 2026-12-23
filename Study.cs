@@ -526,6 +526,10 @@ choices 的 A 只是格式示例，严格按 options 中每个字母各返回一
   }
   if(Get(question,"type")=="判断题")prompt+=" 本题是判断题，A 表示正确，B 表示错误。choices 只包含 A 和 B，不输出 quantity。";
   if(Get(question,"type")=="多选题")prompt+=" 本题是多选题，逐项独立判断，注意选正确还是选错误，列出全部应选字母及理由，不得按单选题只挑最优的一项。";
+  if(!math&&Get(question,"type")!="判断题")
+   prompt+=@" 各 choices 项可加 errorQuotes 字符串数组，仅当选项的表述本身有错时，逐字摘录该项中唯一出现的最短错词（最多两处，每处不超过24字）。对应关系错误时分别摘录配错的两端，如 [""李白"",""《春望》""]，在 why 中说明正确对应。选非题也按事实对错标注。不要摘整句、选项字母或改正后的词，正确、仅不切题或无法定位时填 []。";
+  if(!math)
+   prompt+=@" 解题重点：增加顶层字符串 ideaFocus，从 idea 中逐字摘出核心规则或突破口；每个 choices 项增加字符串 whyFocus，从本项 why 中逐字摘出选它或排除它的决定性依据，保留否定词。各选一个仅出现一次的连续短语，2至18字，不选整句、答案字母、泛泛的对错结论或公式。没有明确短语时填空字符串。这些摘录只用于解析正文划线。";
  }
   var figures=m.ContainsKey("pictures")?m["pictures"] as System.Collections.IList:null;
   bool hasFigure=false;
