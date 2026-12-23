@@ -3,13 +3,10 @@ function solutionSender(url){
  const {origin,pathname}=new URL(url);
  return origin==='https://spa.fenbi.com'&&(pathname.startsWith('/ti/exam/solution/')||/^\/ti\/view\/questions\/(?:solution|key\/[\w~-]+)\/?$/.test(pathname));
 }
-// An exercise can turn into a solution via pushState without a new document.
-// Ask that exact document for its current route, never the parent or another tab.
+// The sender URL can still name the first paper after a same-document
+// navigation, even in the top frame. Check the live route in that document.
 async function currentSolution(s){
- const solution=solutionSender(s.url);
- // A search tab can switch questions without replacing its document.
- if(solution&&s.frameId===0&&s.url.startsWith('https://spa.fenbi.com/ti/exam/solution/'))return s.url;
- if(!solution&&!s.url?.startsWith('https://spa.fenbi.com/ti/exam/exercise/'))return;
+ if(!solutionSender(s.url)&&!s.url?.startsWith('https://spa.fenbi.com/ti/exam/exercise/'))return;
  if(!s.documentId||s.tab?.id==null)return;
  try{
   const url=await chrome.tabs.sendMessage(s.tab.id,{action:'studySolutionURL'},{documentId:s.documentId});

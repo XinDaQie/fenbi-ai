@@ -46,11 +46,14 @@ function mockNative(){
   self.reviews = [];
   self.lookups = [];
   self.calls = 0;
+  self.cacheMessages = [];
   chrome.runtime.sendNativeMessage = async (_,m) => {
-    const hit = cache.get(m.url);
+    self.cacheMessages.push({action:m.action,url:m.url});
+    const answers = cache.get(m.url) || new Map();
     if(m.action==='cacheIndex'){
       self.lookups.push(m.url);
-      return {entries:hit?{[hit.number]:hit.digest}:{},review:reviews.get(m.url)};
+      const entries = Object.fromEntries(Array.from(answers,([number,item])=>[number,item.digest]));
+      return {entries,review:reviews.get(m.url)};
     }
     if(m.action==='cacheWriteReview'){
       if((reviews.get(m.url)?.version||'')!==m.ifVersion)throw Error('复盘版本冲突');
@@ -58,9 +61,10 @@ function mockNative(){
       reviews.set(m.url,{record:m.record,version});
       return {ok:true,version};
     }
-    if(m.action==='cacheRead')return {record:hit.record,version:'1'};
+    if(m.action==='cacheRead')return {record:answers.get(m.number).record,version:'1'};
     if(m.action==='cacheWrite'){
-      cache.set(m.url,m);
+      answers.set(m.number,m);
+      cache.set(m.url,answers);
       return {ok:true,version:'1'};
     }
     throw Error('Unexpected message: '+m.action);
@@ -73,7 +77,7 @@ function mockNative(){
         if(m.action==='status')return queueMicrotask(()=>respond({profile:m.profile,model:'mock',hasKey:true}));
         if(m.action==='review'){
           self.reviews.push(m.review);
-          const lesson = {idea:'先复习时间换算。',plan:[
+          const lesson = {idea:'先复习时间换算。复盘第'+self.reviews.length+'次',plan:[
             {topic:'时间单位',reason:'小时与分钟的换算有误。',practice:'把两小时换成分钟。',numbers:[1]},
             {topic:'无效引用',reason:'题号越界。',practice:'不应展示。',numbers:[99]}
           ]};
@@ -82,7 +86,7 @@ function mockNative(){
         if(m.action!=='analyze')throw Error('Unexpected port: '+m.action);
         self.calls++;
         const lesson = {
-          idea:'比较时间单位的换算。',ideaFocus:'时间单位的换算',independentAnswer:'A',
+          idea:'比较时间单位的换算。分析第'+self.calls+'次',ideaFocus:'时间单位的换算',independentAnswer:'A',
           choices:{
             A:{verdict:'应选（错误）',why:'一小时等于六十分钟。',whyFocus:'六十分钟',errorQuotes:['十分钟']},
             B:{verdict:'不选（正确）',why:'一分钟为六十秒。',errorQuotes:['六十秒']},
@@ -187,7 +191,72 @@ async function check(context){
   assert.equal(await worker.evaluate(()=>self.calls),2);
   assert.deepEqual(await worker.evaluate(()=>self.lookups),[solution,solution,regular,regular]);
   await checkReview(page,worker);
+  await checkSwitch(page,worker);
   assert.deepEqual(errors,[]);
+}
+
+async function checkSwitch(page,worker){
+  const prefix = spa+'/ti/exam/solution/';
+  const first = prefix+'demo-paper-a?routecs=xingce&examcatid=1';
+  const second = prefix+'demo-paper-b?routecs=sydw&examcatid=2';
+  const third = prefix+'demo-paper-c';
+  const report = page.locator('.reviewToggle');
+  const summary = page.locator('.analysisBody').first();
+  const suggestion = page.locator('.weakIntro');
+  const start = await worker.evaluate(()=>[self.calls,self.reviews.length,self.cacheMessages.length]);
+  const messages = () => worker.evaluate(n=>self.cacheMessages.slice(n),start[2]);
+  // Reuse the same questions (including question numbers and answers). Only
+  // the paper URL distinguishes the three sets of cached results.
+  for(const url of [first,second,third])pages.set(url,pages.get(paper));
+  async function switchTo(mode,url){
+    const old = await page.locator('fenbi-study-lite').elementHandle();
+    await page.evaluate(({mode,url})=>{
+      if(mode==='back'||mode==='forward')history[mode]();
+      else history[mode]({},'',url+'#detail');
+    },{mode,url});
+    await page.waitForFunction(el=>!el.isConnected,old);
+    await report.waitFor();
+    await old.dispose();
+    assert.equal(await page.evaluate(()=>window.sameDocument),true);
+    assert.equal(page.url().split('#')[0],url);
+  }
+  async function checkPaper(seq,create){
+    if(create)await page.locator('.ti-container.wrong fenbi-study-action .go').click();
+    await checkDetails(page,create);
+    assert.match(await summary.innerText(),new RegExp('分析第'+(start[0]+seq)+'次'));
+    await report.click();
+    if(create){
+      await page.locator('.weakToggle').click();
+      await page.locator('.weakRun').click();
+    }
+    await page.getByText(/复盘已缓存/).first().waitFor();
+    assert.match(await suggestion.innerText(),new RegExp('复盘第'+(start[1]+seq)+'次'));
+    await report.click();
+    assert.equal(await page.locator('.cacheWarning').count(),0);
+  }
+  await page.goto(first);
+  await page.evaluate(()=>{window.sameDocument=true});
+  await checkPaper(1,true);
+  await switchTo('pushState',second);
+  await checkPaper(2,true);
+  await switchTo('back',first);
+  await checkPaper(1,false);
+  await switchTo('forward',second);
+  await checkPaper(2,false);
+  await switchTo('replaceState',third);
+  await checkPaper(3,true);
+  await switchTo('replaceState',first);
+  await checkPaper(1,false);
+  await page.goto(third);
+  await checkPaper(3,false);
+  assert.deepEqual(await worker.evaluate(()=>[self.calls,self.reviews.length]),[start[0]+3,start[1]+3]);
+  const log = await messages();
+  for(const action of ['cacheWrite','cacheWriteReview']){
+    assert.deepEqual(log.filter(m=>m.action===action).map(m=>m.url),[first,second,third]);
+  }
+  assert.deepEqual(log.filter(m=>m.action==='cacheIndex').map(m=>m.url),[first,second,first,second,third,first,third]);
+  assert.deepEqual(log.filter(m=>m.action==='cacheRead').map(m=>m.url),[first,second,first,third]);
+  console.log('PASS 3套相同题目独立保存分析与复盘、同页切换、前进后退、重新打开，复用缓存无额外调用');
 }
 
 async function checkReview(page,worker){
