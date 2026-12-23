@@ -45,6 +45,7 @@
         "annotations.js",
         "tools/geometry.js",
         "tools/space.js",
+        "review.js",
         "read.js"
       ],
       "run_at": "document_idle",

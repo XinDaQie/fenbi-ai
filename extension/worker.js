@@ -129,18 +129,24 @@ chrome.runtime.onConnect.addListener(client=>{
  client.onDisconnect.addListener(()=>{controller.abort();native?.disconnect()});
  function reply(data){if(!signal.aborted)client.postMessage(data)}
  client.onMessage.addListener(async m=>{
-  if(received||m.action!=='analyze')return;
+  if(received||!['analyze','review'].includes(m?.action))return;
   received=true;
   try{
    if(!await currentSolution(client.sender))return reply({error:notSolution});
    if(signal.aborted)return;
-   const pictures=m.images?await prepareImages(m.images,signal,client.sender.documentId,m.question?.animation===true):[];
+   const review=m.action==='review';
+   const pictures=!review&&m.images?await prepareImages(m.images,signal,client.sender.documentId,m.question?.animation===true):[];
    if(signal.aborted)return;
    native=chrome.runtime.connectNative('com.fenbi.study.lite');
-   native.onMessage.addListener(result=>{reply(result);native.disconnect()});
+   native.onMessage.addListener(result=>{
+    // An older host replies to unknown actions with the profile status.
+    reply(review&&!result?.lesson&&!result?.error?{error:'请运行新版 Setup.cmd 更新复盘助手。'}:result);
+    native.disconnect();
+   });
    native.onDisconnect.addListener(()=>{void chrome.runtime.lastError;reply({error:'本机助手未连接。请运行 Setup.cmd，再重试。'})});
-   const action=m.profile&&m.profile!=='default'?'profile/analyze':'analyze';
-   native.postMessage({action,profile:m.profile,web:m.web===true,question:m.question,pictures});
+   const action=(m.profile&&m.profile!=='default'?'profile/':'')+m.action;
+   native.postMessage(review?{action,profile:m.profile,review:m.review}:
+    {action,profile:m.profile,web:m.web===true,question:m.question,pictures});
   }catch(e){reply({error:e.message})}
  });
 });

@@ -307,7 +307,7 @@ async function updateProfiles(value){
   if(!webPrefs.has(id)){const enabled=await studyWeb.get(id);if(!webPrefs.has(id))webPrefs.set(id,enabled)}
  }));
  if(version!==revision)return;
- profiles=value;profilesLoaded=true;report?.updateBatch?.();report?.syncModels?.();
+ profiles=value;profilesLoaded=true;report?.updateBatch?.();report?.syncModels?.();report?.insights?.repaint();
 }
 function addSources(parent,result){
  if(!result?.web&&!result?.searched)return;
@@ -2125,6 +2125,7 @@ function drawReview(details,view,rows,blocks,exam){
   add(item,'b',level);add(item,'span',`${right}/${set.length}`);add(item,'strong',ratio);
   add(add(item,'i'),'i').style.width=ratio;
  }
+ view.insights.mount(details);
  const numbers=add(details,'div','','numbers');
  for(const {name,items,right,seconds,mean} of blocks){
   const area=add(numbers,'section','','major'),head=add(area,'header');
@@ -2569,6 +2570,7 @@ function responsiveNav(view,nav,compact,toolbox){
 }
 function clear(){
  paperCache=null;
+ report?.insights?.dispose();
  report?.cachePanel?.dispose();
  report?.stopLayout();report?.job.controller?.abort();report?.host.remove();report=undefined;
  syncCards([],new Set());
@@ -2616,7 +2618,7 @@ function scan(){
  }
  if(report?.host.isConnected&&rows.length===report.rows.length&&keep.size===rows.length&&rows.every((r,i)=>r.n===report.rows[i].n&&r.result===report.rows[i].result&&categories.get(r.c)===report.categories.get(r.c))){
   markTimes(rows,categories,report.buttons);
-  const changed=rows.some((r,i)=>r.t!==report.rows[i].t||r.rate!==report.rows[i].rate);
+  const changed=exam.total!==report.exam.total||rows.some((r,i)=>r.t!==report.rows[i].t||r.rate!==report.rows[i].rate||r.topic!==report.rows[i].topic);
   report.rows=rows;report.exam=exam;report.blocks=blocks;report.fit();if(changed)report.refreshReview();return;
  }
  // Fenbi progressively inserts questions and replaces stems. Keep the open panel,
@@ -2634,6 +2636,12 @@ function scan(){
  nav.setAttribute('aria-label','题号导航');
  const job={open:false,names:new Set()};
  const view=report={host,shadow,job,blocks,exam,path,rows,categories,details:panel,buttons:new Map(),reviewButtons:new Map(),byNumber};
+ view.insights=studyPaperReview.create({
+  view,header,add,button,active:()=>report===view&&solutionKey()===view.path,
+  target:r=>studyTiming.limit(targets,view.categories.get(r.c)),
+  profile:()=>profilesLoaded?profiles.list.find(p=>p.id===profiles.active):null,
+  send:(profile,review,signal)=>batchRequest({action:'review',profile,review},signal)
+ });
  const toolbox=mountLiteToolbox(shadow);
  const cacheButton=button(toolbox.rail,'试卷缓存',()=>{
   const open=!panel.querySelector('.cacheList');close();if(!open)return;
@@ -2661,6 +2669,7 @@ function scan(){
   panel.querySelector('.cacheList')?.remove();cacheButton.setAttribute('aria-expanded','false');
   view.reviewButtons.clear();panel.querySelector('.review')?.remove();panel.scrollTop=0;panel.removeAttribute('style');
   heading.textContent=open?'整体复盘':'批量分析';reviewButton.setAttribute('aria-expanded',String(open));
+  view.insights.setVisible(open);
   if(open)drawReview(add(panel,'div','','review'),view,view.rows,view.blocks,view.exam);
  };
  view.refreshReview=()=>{
