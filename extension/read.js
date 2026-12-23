@@ -28,6 +28,8 @@ const design=`
 
 .batchBox{margin:0 0 14px;padding:12px 14px 10px;background:#f6faf9;border:1px solid #d8e7e2;border-radius:12px;container-type:inline-size}
 .batchBox .choices{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+.kit .reviewToggle[data-cached]{position:relative}
+.kit .reviewToggle[data-cached]:after{content:'';position:absolute;width:6px;height:6px;background:#158576;border:1px solid white;border-radius:50%;right:1px;top:1px}
 .batchBox label{display:inline-flex;align-items:center;gap:7px;cursor:pointer;padding:5px 9px;border-radius:8px;border:1px solid #dae3e0;background:#fff;color:#506660;line-height:20px;max-width:100%;overflow-wrap:anywhere}
 .batchBox label:has(:checked){background:#e6f4ef;color:#115f50;border-color:#a8d5c7}
 .batchBox label:has(:focus-visible){outline:2px solid #187895;outline-offset:2px}.batchBox label:has(:disabled){cursor:default}
@@ -1227,12 +1229,16 @@ function waitForCacheCheck(session,number){
 function loadPaper(path,generation={}){
  const knownId=paperCache?.path===path?paperCache.id:undefined;
  const session=paperCache={path,entries:{},error:'',generation,id:knownId};
- session.ready=studyCache.send('cacheIndex',{path}).then(({entries,disabled,id})=>{
+ session.ready=studyCache.send('cacheIndex',{path}).then(({entries,disabled,id,review})=>{
   session.disabled=disabled;session.entries=entries||{};session.id=id||knownId;
+  session.review=review;
   session.first=Number(Object.keys(session.entries)[0]);
  }).catch(e=>{
   session.indexFailed=true;session.error=e.message;
   if(paperCache===session)needsRefresh(e,true);
+ }).finally(()=>{
+  session.loaded=true;
+  if(paperCache===session&&report?.path===path)report.insights?.cacheChanged(session);
  });
  return session;
 }
@@ -1249,6 +1255,7 @@ chrome.storage.onChanged.addListener((changes,area)=>{
  }
  if(removed?.number)return;
  const session=loadPaper(report.path,removed?undefined:paperCache.generation);
+ report.insights?.cacheChanged(session);
  for(const state of mounted.values())state.checkCache(session);
  report.updateBatch();
 });
@@ -2586,10 +2593,10 @@ function canOpenCachedPaper(view,item){
  // Revisiting this very paper should not push a hash-only history entry.
  if(solutionKey(new URL(item.url))===view.path||item.id&&item.id===paperCache?.id){
   const row=view.rows.find(r=>paperCache?.entries[r.n]);
-  if(row)view.jump(row);else view.dismiss();
+  if(row)view.jump(row);else if(item.hasReview)view.openReview();else view.dismiss();
   return false;
  }
- if(view.job.running||[...mounted.values()].some(state=>state.needsLeaveWarning())){
+ if(view.job.running||view.insights.busy()||[...mounted.values()].some(state=>state.needsLeaveWarning())){
   return confirm('当前页有未完成的任务或未保存的内容。离开可能丢失进度。\n仍要在当前页打开试卷吗？按住 Ctrl 点击可另开标签页。');
  }
  return true;
@@ -2638,6 +2645,7 @@ function scan(){
  const view=report={host,shadow,job,blocks,exam,path,rows,categories,details:panel,buttons:new Map(),reviewButtons:new Map(),byNumber};
  view.insights=studyPaperReview.create({
   view,header,add,button,active:()=>report===view&&solutionKey()===view.path,
+  session:()=>paperCache,title:paperTitle,digest:cacheDigest,
   target:r=>studyTiming.limit(targets,view.categories.get(r.c)),
   profile:()=>profilesLoaded?profiles.list.find(p=>p.id===profiles.active):null,
   send:(profile,review,signal)=>batchRequest({action:'review',profile,review},signal)
@@ -2663,6 +2671,14 @@ function scan(){
  const reviewButton=button(toolbox.rail,'整体复盘',()=>{
   const open=!panel.querySelector('.review');job.open=false;view.box.hidden=true;view.display(open);view.updateBatch();
  },'reviewToggle');toolbox.icon(reviewButton,'M3 3v17h18M7 15v-4m5 4V5m5 10V8');reviewButton.setAttribute('aria-expanded','false');
+ view.openReview=()=>{job.open=false;view.box.hidden=true;view.display(true);view.updateBatch()};
+ view.markReview=cached=>{
+  reviewButton.toggleAttribute('data-cached',cached);
+  reviewButton.title=cached?'整体复盘 · 已缓存 AI 复盘':'整体复盘';
+  if(cached&&jumpToCache===view.path&&!paperCache?.first){
+   jumpToCache=null;view.openReview();
+  }
+ };
  view.display=open=>{
   view.closeModels();
   view.cachePanel?.dispose();view.cachePanel=null;
@@ -2804,6 +2820,7 @@ const observer=new MutationObserver(records=>{
  if(!report&&!isSolutionPage())return;
  if(report?.path!==solutionKey()||records.some(r=>{
   const el=r.target.nodeType===1?r.target:r.target.parentElement;
+  if(r.type==='attributes')return el?.matches('.ti-container,.input-radio,.input-checkbox,.your-answer');
   if(studyMutation(r,el))return false;
   // Folded discussions, video and explanations are read on demand. Their
   // contents don't affect the index. Still catch replaced sections and cards.
@@ -2819,7 +2836,7 @@ const observer=new MutationObserver(records=>{
   return [...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&(n.matches('.ti-container,.chapter-container,.chapter-card,fenbi-study-lite')||n.querySelector('.ti-container,.chapter-container,.chapter-card')));
  }))schedule();
 });
-observer.observe(document.body,{childList:true,subtree:true,characterData:true});
+observer.observe(document.body,{childList:true,subtree:true,characterData:true,attributeFilter:['class']});
 // Outside the closed shadow root, internal clicks are retargeted to the host.
 window.addEventListener('click',e=>{
  if(report&&!e.composedPath().includes(report.host))report.dismiss();

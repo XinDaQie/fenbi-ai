@@ -321,6 +321,13 @@ choices 的 A 只是格式示例，严格按 options 中每个字母各返回一
    }
    return size;
   }
+  // Review records never share a file or version with an individual question.
+  static object ReadReview(string dir){
+   string path=Path.Combine(dir,"review.bin");
+   if(!File.Exists(path))return null;
+   try{return new {record=Load(path),version=RecordVersion(path)};}
+   catch(Exception){return new {error="复盘缓存读取失败，单题缓存仍可使用。"};}
+  }
   static object ListPapers(bool settings,int offset,string currentId){
    var all=new List<Map>();long total=0;int paperCount=0;
    var entries=new Map();
@@ -330,6 +337,11 @@ choices 的 A 只是格式示例，严格按 options 中每个字母各返回一
     long size=File.Exists(path)&&Plain(path)?new FileInfo(path).Length:0;
     bool hasHeader=size!=0;
     int count=0;DateTime last=DateTime.MinValue;
+    string reviewPath=Path.Combine(dir,"review.bin");
+    bool hasReview=File.Exists(reviewPath)&&Plain(reviewPath);
+    if(hasReview){
+     var saved=new FileInfo(reviewPath);size+=saved.Length;last=saved.LastWriteTimeUtc;
+    }
     foreach(string file in Answers(dir)){
      var info=new FileInfo(file);size+=info.Length;count++;
      if(info.LastWriteTimeUtc>last)last=info.LastWriteTimeUtc;
@@ -343,7 +355,7 @@ choices 的 A 只是格式示例，严格按 options 中每个字母各返回一
     if(settings)continue;
     Map meta=Header(dir);
     all.Add(new Map{{"id",folderId},{"hasHeader",hasHeader},{"title",Get(meta,"title")},{"url",Get(meta,"url")},
-      {"count",count},{"bytes",size},{"updated",last.ToString("o")}});
+      {"count",count},{"hasReview",hasReview},{"bytes",size},{"updated",last.ToString("o")}});
    }
    if(settings)return new {total=paperCount,bytes=total,folder=home,cache=root,
     installed=ExtensionSize(Path.Combine(home,"extension"))+new FileInfo(typeof(Study).Assembly.Location).Length};
@@ -372,6 +384,8 @@ choices 的 A 只是格式示例，严格按 options 中每个字母各返回一
   }
   static void Remove(string dir){
    foreach(string file in Answers(dir))File.Delete(file);
+   string review=Path.Combine(dir,"review.bin");
+   if(File.Exists(review)&&Plain(review))File.Delete(review);
    string path=Path.Combine(dir,"paper.bin");
    if(File.Exists(path)&&Plain(path))File.Delete(path);
    if(Directory.GetFileSystemEntries(dir).Length==0)Directory.Delete(dir);
@@ -398,11 +412,19 @@ choices 的 A 只是格式示例，严格按 options 中每个字母各返回一
      if(Directory.Exists(dir))foreach(string file in Answers(dir)){
       string[] parts=Path.GetFileNameWithoutExtension(file).Split('-');entries[parts[0]]=parts[1];
      }
-     return new {id,entries};
+     return new {id,entries,review=ReadReview(dir)};
     }
     string number=Get(m,"number"),digest=Get(m,"digest");
-    if(!Match(number,@"[1-9][0-9]{0,5}")||!NoteId(digest))return Fail("题目标识无效。");
-    string path=Path.Combine(dir,number+"-"+digest+".bin");
+    bool isReview=action=="cacheWriteReview";
+    if(!isReview&&(!Match(number,@"[1-9][0-9]{0,5}")||!NoteId(digest)))return Fail("题目标识无效。");
+    string path=Path.Combine(dir,isReview?"review.bin":number+"-"+digest+".bin");
+    if(isReview){
+     if(!m.ContainsKey("ifVersion")||Get(m,"ifVersion")!=RecordVersion(path))
+      return Fail("本卷复盘已在其他页面更新或删除，请刷新试卷。");
+     Map review=m.ContainsKey("record")?m["record"] as Map:null;
+     if(review==null||!review.ContainsKey("result")||!(review["result"] is Map)||Get(review,"score")==""||PrivateValue(review))
+      return Fail("复盘缓存格式无效。");
+    }
     if(action=="cacheRead")return new {record=File.Exists(path)?Load(path):null,version=RecordVersion(path)};
     if(m.ContainsKey("ifVersion")&&(action=="cacheWrite"||action=="cacheRemoveAnswer")){
      string existing=Directory.Exists(dir)?Answers(dir).FirstOrDefault(f=>Path.GetFileName(f).StartsWith(number+"-",StringComparison.Ordinal)):null;
@@ -418,7 +440,7 @@ choices 的 A 只是格式示例，严格按 options 中每个字母各返回一
        if(!Plain(path))throw new IOException();
        File.Delete(path);
       }
-      if(!Answers(dir).Any()){
+     if(!Answers(dir).Any()&&!File.Exists(Path.Combine(dir,"review.bin"))){
        string headerPath=Path.Combine(dir,"paper.bin");
        if(File.Exists(headerPath)&&Plain(headerPath))File.Delete(headerPath);
        if(Directory.GetFileSystemEntries(dir).Length==0)Directory.Delete(dir);
@@ -426,8 +448,9 @@ choices 的 A 只是格式示例，严格按 options 中每个字母各返回一
      }
      return new {ok=true,id};
     }
-    if(action!="cacheWrite"||!m.ContainsKey("record")||!(m["record"] is Map))return Fail("缓存内容无效。");
+    if((action!="cacheWrite"&&!isReview)||!m.ContainsKey("record")||!(m["record"] is Map))return Fail("缓存内容无效。");
     byte[] data=Encoding.UTF8.GetBytes(json.Serialize(m["record"]));
+    if(isReview&&data.Length>128000)return Fail("复盘记录过大，未保存。");
     if(data.Length>900000)return Fail("单题记录过大，本次更新未缓存。");
     string header=Path.Combine(dir,"paper.bin");
     if(!File.Exists(header)){
@@ -438,7 +461,7 @@ choices 的 A 只是格式示例，严格按 options 中每个字母各返回一
      Store(header,Encoding.UTF8.GetBytes(json.Serialize(new {title,url})));
     }else if(Get(Header(dir),"url")=="")return Fail("无法读取这套试卷的缓存，请在右侧「试卷缓存」中删除后重试。");
     Store(path,data);
-    foreach(string old in Answers(dir))if(old!=path&&Path.GetFileName(old).StartsWith(number+"-",StringComparison.Ordinal))File.Delete(old);
+    if(!isReview)foreach(string old in Answers(dir))if(old!=path&&Path.GetFileName(old).StartsWith(number+"-",StringComparison.Ordinal))File.Delete(old);
     return new {ok=true,id,version=RecordVersion(path)};
    }
   }

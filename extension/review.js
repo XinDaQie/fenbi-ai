@@ -134,9 +134,24 @@ const studyPaperReview=(()=>{
   if(!idea||!plan.length)throw studyTokens.error('模型没有返回可核对的复习建议，请重试或切换模型。',reply?.usage);
   return {idea,plan,model:line(reply.model,80),usage:reply.usage};
  }
- function create({view,header,add,button,active,target,profile,send}){
+ // Keep the cache independent of model switches, live site-wide percentages
+ // and minor whitespace changes. Never persist stems or the request payload.
+ function identity(view,data){
+  const nums=pred=>view.rows.filter(pred).map(r=>r.n);
+  const score=JSON.stringify([data.overview.total,nums(r=>r.result==='错误'),nums(r=>r.result==='未答'),nums(r=>data.byNumber.get(r.n)?.late)]);
+  const text=el=>(el?.textContent||'').replace(/[\s\u200b\ufeff]/g,'');
+  const content=view.rows.map(r=>{
+   const choices=[...r.c.querySelectorAll('.question-choice-container :is(.choice-radio,.choice-checkbox)')];
+   return [r.n,r.t,text(r.c.querySelector('.question-choice-container > app-format-html')),
+    text(r.c.querySelector('app-solution-overall .correct-answer')),
+    choices.map(el=>[text(el.querySelector('.input-text,app-format-html')),!!el.querySelector(':is(.input-radio,.input-checkbox):is(.correct,.wrong)')])];
+  });
+  return {score,content:JSON.stringify(content)};
+ }
+ function create({view,header,add,button,active,target,profile,send,session,title,digest}){
   view.shadow.adoptedStyleSheets=[...view.shadow.adoptedStyleSheets,css];
-  let opened=false,slot,data,job,result,notice='',detailsOpen=false;
+  let opened=false,slot,data,job,result,notice='',detailsOpen=false,checking=false,saving=false,cached=false;
+  let revision=0;
   const toggle=button(header,'AI 薄弱点',()=>{
    opened=!opened;toggle.setAttribute('aria-expanded',String(opened));
    view.refreshReview();
@@ -145,7 +160,65 @@ const studyPaperReview=(()=>{
   toggle.title='按考点查看失分和用时，选择是否生成 AI 复习建议';
   toggle.hidden=true;toggle.setAttribute('aria-expanded','false');
   function discard(){
+   revision++;checking=saving=cached=false;
    job?.controller.abort();job=null;result=null;notice='';detailsOpen=false;
+  }
+  function cacheChanged(s){
+   if(!active()||s!==session())return;
+   if(!s.loaded){discard();data=null}
+   if(s.review){
+    if(!job&&!result)data=null;
+    opened=true;toggle.setAttribute('aria-expanded','true');
+   }
+   view.markReview(!!s.review?.record);
+   view.refreshReview();
+  }
+  async function storeReview(s,stamp){
+   if(!result||!active()||session()!==s||s.disabled||s.indexFailed||s.review?.error)return;
+   const current=revision,expected=s.review,report=result;
+   const valid=()=>current===revision&&active()&&session()===s&&result===report;
+   saving=true;cached=false;repaint();
+   try{
+    const record={schema:1,score:stamp.score,digest:await digest(stamp.content),result:report};
+    if(!valid())return;
+    const saved=await studyCache.send('cacheWriteReview',{path:view.path,title:title(),ifVersion:expected?.version||'',record});
+    if(!valid())return;
+    if(!saved.ok||!saved.version)throw Error(saved.disabled?'自动缓存已关闭':'缓存助手未响应，请检查本机版本。');
+    s.review={record,version:saved.version};cached=true;
+    view.markReview(true);view.cachePanel?.schedule();
+   }catch(error){
+    if(valid())notice='复盘未保存。'+clip(error.message,140);
+   }finally{if(valid()){saving=false;repaint()}}
+  }
+  async function restoreReview(s){
+   const record=s?.review?.record;
+   if(!record||!data||data.overview.known!==data.overview.total||!data.cases.length)return;
+   const current=++revision,stamp=identity(view,data);
+   const valid=()=>current===revision&&active()&&session()===s;
+   checking=true;
+   try{
+    if(record.schema!==1||stamp.score!==record.score||(!record.imported&&record.digest!==await digest(stamp.content))){
+     if(valid())notice='题目或作答记录已变化，未套用旧复盘。可按当前试卷重新生成。';
+     return;
+    }
+    if(!valid())return;
+    const old=record.result;
+    // A small change to the site-wide success rate can reorder practice
+    // suggestions on a perfect paper. Keep the original question links.
+    if(data.overview.consolidate&&Array.isArray(old?.plan)){
+     for(const p of old.plan)for(const n of Array.isArray(p?.numbers)?p.numbers:[]){
+      const row=view.rows.find(r=>r.n===n);
+      if(row&&!data.byNumber.has(n))data.byNumber.set(n,{n,practice:true,result:row.result,seconds:row.t,rate:row.rate});
+     }
+    }
+    const parsed=validate({lesson:old,model:old.model,usage:old.usage},data);
+    if(parsed.plan.length!==old.plan.length)throw Error('题号已变化');
+    result={...parsed,elapsed:old.elapsed};cached=true;notice='';
+    // Bind a pre-upgrade in-memory report to the first verified full paper.
+    if(record.imported){checking=false;await storeReview(s,stamp)}
+   }catch(error){
+    if(valid())notice='无法核对旧复盘，未调用模型。请确认试卷内容。';
+   }finally{if(valid()){checking=false;repaint()}}
   }
   function mount(parent){
    slot=null;
@@ -155,9 +228,11 @@ const studyPaperReview=(()=>{
     const had=job||result;discard();
     if(had)notice='试卷数据已变化，已更新统计。请按新数据重新生成建议。';
    }
+   const changed=!data||data.signature!==next.signature;
    data=next;
    slot=add(parent,'section','','weakBox');
    slot.setAttribute('aria-label','本卷薄弱点');
+   if(changed)restoreReview(session());
    repaint();
   }
   function refs(parent,items){
@@ -202,7 +277,10 @@ const studyPaperReview=(()=>{
     if(topics.length)topicRows(slot,topics);
     return;
    }
-   const current=profile();
+   const current=profile(),s=session();
+   if(!s?.loaded||checking){
+    add(slot,'small','正在核对本卷缓存…','weakInfo');return;
+   }
    if(job){
     button(actions,'停止生成',()=>{job?.controller.abort();job=null;notice='已停止等待。已发送的请求可能产生费用。';repaint()},'halt');
     add(slot,'small','正在使用 '+job.name+' 整理复习建议…','weakInfo').setAttribute('role','status');
@@ -215,10 +293,13 @@ const studyPaperReview=(()=>{
      },'subtle');
     }
     const runBtn=button(actions,result?'重新生成':o.consolidate?'生成巩固建议':'生成复习建议',run,'weakRun');
-    runBtn.disabled=!current;
+    runBtn.disabled=!current||saving;
     runBtn.title='调用当前模型一次，可能产生费用';
-    const hint=(current?.name||'正在读取模型')+' · '+(result?'重新生成将':'生成时将')+'发送本卷统计及 '+cases.length+' 道题的文字摘要，可能产生费用。';
+    const hint=cached?'复盘已缓存 · 查看不消耗额度，重新生成才会调用模型。':
+     saving?'正在加密保存复盘…':(current?.name||'正在读取模型')+' · '+(result?'重新生成将':'生成时将')+'发送本卷统计及 '+cases.length+' 道题的文字摘要，可能产生费用。';
     add(slot,'small',hint,'weakInfo');
+    if(s.disabled)add(slot,'small','自动缓存已关闭，本次复盘只保留在当前页面。','weakInfo weakWarn');
+    if(s.indexFailed||s.review?.error)add(slot,'small',s.review?.error||'无法读取复盘缓存，请刷新页面后重试。','weakInfo weakWarn');
    }
    if(notice)add(slot,'small',notice,'weakInfo weakWarn').setAttribute('role','alert');
    if(result){
@@ -234,7 +315,7 @@ const studyPaperReview=(()=>{
      refs(el,item.numbers.map(n=>byNumber.get(n)));
     });
     const foot=add(slot,'div','','weakFooter');
-    studyTokens.show(add(foot,'small'),result.model+' · '+result.elapsed+' 秒',result.usage);
+    studyTokens.show(add(foot,'small'),(cached?'原请求 · ':'')+result.model+' · '+result.elapsed+' 秒',result.usage);
     add(foot,'small',o.consolidate?'本卷全部答对，以下练习仅供巩固。':'仅依据本套题，单题失误建议先复查。');
    }
    if(!result)topicRows(slot,topics.slice(0,3));
@@ -249,11 +330,14 @@ const studyPaperReview=(()=>{
    add(slot,'small',o.consolidate?'按相对用时和全站正确率，选出最多 3 个考点供巩固。点题号回看原题。':'点题号回看原题。每题按一个主考点统计，缺少考点时按题型归类。慢表示答对但超时。','weakInfo');
   }
   async function run(){
-   if(job||!active()||!profile())return;
+   const s=session();
+   if(job||saving||checking||!s?.loaded||!active()||!profile())return;
+   if(result&&!confirm('重新生成会再次调用当前模型，成功后替换本卷复盘。继续吗？'))return;
+   const stamp=identity(view,data);
    const {id,name}=profile(),controller=new AbortController(),start=performance.now();
    const request=job={controller,name};
    notice='';repaint();
-   const valid=()=>job===request&&active()&&!controller.signal.aborted;
+   const valid=()=>job===request&&active()&&s===session()&&!controller.signal.aborted;
    try{
     const check=await chrome.runtime.sendMessage({action:'batchModel',profile:id});
     if(!valid())return;
@@ -261,13 +345,19 @@ const studyPaperReview=(()=>{
     const reply=await send(id,payload(data,view),controller.signal);
     if(!valid())return;
     const parsed=validate(reply,data);
+    const latest=summarize(view,target),now=identity(view,latest);
+    if(now.score!==stamp.score||now.content!==stamp.content)throw Error('作答数据发生变化，本次结果未保存。');
     result={...parsed,model:parsed.model||name,elapsed:((performance.now()-start)/1000).toFixed(1)};
-    detailsOpen=false;
+    detailsOpen=false;cached=false;job=null;repaint();
+    await storeReview(s,stamp);
    }catch(error){
     if(valid())notice=studyCache.expired(error)?studyCache.refreshMessage:clip(error.message,190)||'复盘失败，请重试。';
    }finally{if(job===request){job=null;repaint()}}
   }
-  return {mount,repaint,setVisible(open){toggle.hidden=!open;if(!open)slot=null},dispose(){discard();slot=data=null}};
+  return {mount,repaint,cacheChanged,busy:()=>!!job||saving,setVisible(open){
+   toggle.hidden=!open;if(!open)slot=null;
+   if(open&&session()?.review?.record){opened=true;toggle.setAttribute('aria-expanded','true')}
+  },dispose(){discard();slot=data=null}};
  }
  return {create};
 })();

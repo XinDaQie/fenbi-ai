@@ -125,9 +125,9 @@ const studyCache=(()=>{
      row.setAttribute('aria-current','page');
      node(meta,'span','paperHere','当前');
     }
-    node(meta,'span','paperCount',item.count+' 题');
+    node(meta,'span','paperCount',item.hasReview?(item.count?item.count+' 题 · 含复盘':'仅复盘'):item.count+' 题');
     const date=new Date(item.updated);
-    if(item.count&&Number.isFinite(+date)){
+    if((item.count||item.hasReview)&&Number.isFinite(+date)){
      const digits=n=>String(n).padStart(2,'0');
      const stamp=date.getFullYear()+'-'+digits(date.getMonth()+1)+'-'+digits(date.getDate())+' '+digits(date.getHours())+':'+digits(date.getMinutes());
      node(meta,'time','',stamp).dateTime=date.toISOString();
@@ -176,7 +176,7 @@ const studyCache=(()=>{
    },
    rename:(item,name)=>change('cacheRename',item,name),
    remove:item=>{
-    if(confirm('删除「'+(item.title||'无法读取的试卷')+'」的全部分析、追问和演示缓存？此操作无法撤销，笔记会保留。'))change('cacheDelete',item);
+    if(confirm('删除「'+(item.title||'无法读取的试卷')+'」的复盘、单题分析、追问和演示缓存？此操作无法撤销，笔记会保留。'))change('cacheDelete',item);
    }
   };
   function select(n){

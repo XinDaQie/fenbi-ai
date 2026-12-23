@@ -36,7 +36,7 @@ async function setupCache(){
  function message(text,error=false){out.textContent=text;out.className=error?'bad':''}
  async function update(clearAll=false){
   if(busy)return;
-  if(clearAll&&!confirm('清空全部试卷的分析、追问和演示缓存？笔记和接口设置会保留。'))return;
+  if(clearAll&&!confirm('清空全部试卷的复盘、单题分析、追问和演示缓存？笔记和接口设置会保留。'))return;
   busy=clear.disabled=refresh.disabled=true;message('正在读取…');
   try{
    if(clearAll)await studyCache.send('cacheClear');

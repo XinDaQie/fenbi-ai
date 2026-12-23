@@ -55,9 +55,9 @@ async function cacheMessage(m,url){
   request.url=cacheAddress(url,m.path);
   if(!request.url&&action==='cacheIndex'&&new URL(url).pathname.startsWith('/ti/view/questions/key/'))return {disabled:true};
   if(!request.url)return {error:'当前链接无法定位试卷，未使用缓存。'};
-  if(action!=='cacheIndex')Object.assign(request,{number:String(m.number),digest:m.digest});
-  if(action==='cacheWrite'||action==='cacheRemoveAnswer')request.ifVersion=m.ifVersion;
-  if(action==='cacheWrite')Object.assign(request,{title:m.title,record:m.record});
+  if(action!=='cacheIndex'&&action!=='cacheWriteReview')Object.assign(request,{number:String(m.number),digest:m.digest});
+  if(['cacheWrite','cacheWriteReview','cacheRemoveAnswer'].includes(action))request.ifVersion=m.ifVersion;
+  if(action==='cacheWrite'||action==='cacheWriteReview')Object.assign(request,{title:m.title,record:m.record});
  }
  const result=await chrome.runtime.sendNativeMessage('com.fenbi.study.lite',request);
  // Older helpers answer unknown actions with the model settings screen.
@@ -76,7 +76,7 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
  if(s.id!==chrome.runtime.id)return;
  const settings=settingsSender(s.url);
  const allowed=settings?['cacheInfo','cacheClear']:
-  ['cacheList','cacheIndex','cacheRead','cacheWrite','cacheRemoveAnswer','cacheRename','cacheDelete'];
+  ['cacheList','cacheIndex','cacheRead','cacheWrite','cacheWriteReview','cacheRemoveAnswer','cacheRename','cacheDelete'];
  if(!allowed.includes(m?.action))return;
  const source=settings?s.url:currentSolution(s);
  // A clear operation must wait for pending writes from all open tabs.
